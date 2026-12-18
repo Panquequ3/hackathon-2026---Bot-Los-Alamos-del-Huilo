@@ -1,0 +1,147 @@
+{
+  "version": "7.0",
+  "screens": [
+    {
+      "id": "COTIZACION",
+      "title": "Los Álamos del Huilo",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Cotiza tu estadía"
+          },
+          {
+            "type": "TextBody",
+            "text": "Completa estos datos y nuestra encargada te responderá con disponibilidad y tarifa."
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "alojamiento",
+            "label": "Tipo de alojamiento",
+            "required": true,
+            "data-source": [
+              {
+                "id": "cabana",
+                "title": "Cabaña"
+              },
+              {
+                "id": "hospedaje",
+                "title": "Hospedaje"
+              },
+              {
+                "id": "camping",
+                "title": "Camping"
+              }
+            ]
+          },
+          {
+            "type": "DatePicker",
+            "name": "check_in",
+            "label": "Check-in (Entrada)",
+            "required": true
+          },
+          {
+            "type": "DatePicker",
+            "name": "check_out",
+            "label": "Check-out (Salida)",
+            "required": true
+          },
+          {
+            "type": "Dropdown",
+            "name": "adultos",
+            "label": "Adultos",
+            "required": true,
+            "data-source": [
+              {
+                "id": "1",
+                "title": "1"
+              },
+              {
+                "id": "2",
+                "title": "2"
+              },
+              {
+                "id": "3",
+                "title": "3"
+              },
+              {
+                "id": "4",
+                "title": "4"
+              },
+              {
+                "id": "5",
+                "title": "5"
+              },
+              {
+                "id": "6",
+                "title": "6"
+              },
+              {
+                "id": "7+",
+                "title": "7+"
+              }
+            ]
+          },
+          {
+            "type": "Dropdown",
+            "name": "ninos",
+            "label": "Niños",
+            "required": true,
+            "data-source": [
+              {
+                "id": "0",
+                "title": "0"
+              },
+              {
+                "id": "1",
+                "title": "1"
+              },
+              {
+                "id": "2",
+                "title": "2"
+              },
+              {
+                "id": "3",
+                "title": "3"
+              },
+              {
+                "id": "4",
+                "title": "4"
+              },
+              {
+                "id": "5+",
+                "title": "5+"
+              }
+            ]
+          },
+          {
+            "type": "TextInput",
+            "name": "notas",
+            "label": "Notas opcionales",
+            "input-type": "text",
+            "helper-text": "Ej: mascota, tinaja, electricidad",
+            "required": false
+          },
+          {
+            "type": "Footer",
+            "label": "Enviar cotización",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "alojamiento": "${form.alojamiento}",
+                "check_in": "${form.check_in}",
+                "check_out": "${form.check_out}",
+                "adultos": "${form.adultos}",
+                "ninos": "${form.ninos}",
+                "notas": "${form.notas}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
