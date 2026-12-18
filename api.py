@@ -1,6 +1,9 @@
 import os
 import httpx
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
+
+load_dotenv()
 
 app = FastAPI()
 
@@ -20,7 +23,10 @@ async def enviar_a_meta(payload: dict):
     }
     async with httpx.AsyncClient() as client:
         r = await client.post(API_URL, json=payload, headers=headers)
-        r.raise_for_status()
+        if r.is_error:
+            print(f"[META ERROR] {r.status_code} {API_URL}\n{r.text}")
+            return
+        print(f"[META OK] {r.status_code} enviado a {payload.get('to')}")
 
 
 async def enviar_texto(telefono: str, texto: str):
@@ -72,12 +78,14 @@ async def recibir_mensaje(request: Request):
         value = data["entry"][0]["changes"][0]["value"]
         # Ignorar notificaciones de estado (enviado, entregado, leído)
         if "messages" not in value:
+            print(f"[WEBHOOK SIN MENSAJE] keys={list(value.keys())}")
             return {"status": "ok"}
 
         msg = value["messages"][0]
         telefono = msg["from"]
         tipo_msg = msg["type"]
-    except (KeyError, IndexError):
+    except (KeyError, IndexError) as e:
+        print(f"[WEBHOOK FORMATO RARO] {e} data={data}")
         return {"status": "ok"}
 
     # Extraer texto o ID del botón presionado
@@ -86,7 +94,10 @@ async def recibir_mensaje(request: Request):
     elif tipo_msg == "interactive" and msg["interactive"]["type"] == "button_reply":
         entrada = msg["interactive"]["button_reply"]["title"]
     else:
+        print(f"[IN IGNORADO] de={telefono} tipo={tipo_msg} msg={msg}")
         return {"status": "ok"}
+
+    print(f"[IN] de={telefono} tipo={tipo_msg} entrada={entrada!r}")
 
     # Máquina de estados por cliente
     sesion = sesiones.get(telefono)
