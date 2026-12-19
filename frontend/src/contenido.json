@@ -1,0 +1,228 @@
+{
+  "historia": [
+    "En 2009 nació nuestro sueño familiar: ofrecer un espacio a quienes llegaban a Neltume buscando un lugar donde acampar.",
+    "En 2010 abrimos nuestro camping, con esfuerzo y cariño, fuimos creciendo. Llegaron las cabañas, el hostal y los departamentos.",
+    "Hoy, grandes y pequeños de nuestra familia seguimos trabajando juntos para que disfrutes de este rincón del sur de Chile y te sientas como en casa."
+  ],
+  "correo": "losalamosdelhuilo@gmail.com",
+  "direccion": "Camino Internacional, Neltume, comuna de Panguipulli, Región de Los Ríos, Chile",
+  "alojamientos": {
+    "cabanas": {
+      "nombre": "Cabañas",
+      "titulo": "cabañas y departamentos",
+      "etiqueta": "Cabaña Raulí",
+      "detalle": "55 m²",
+      "descripcion": "Elige entre dos cabañas para grupos y dos departamentos para parejas. Todos son espacios para no fumadores. Puedes solicitar una parrilla para asados con anticipación, sujeta a disponibilidad.",
+      "fotos": [
+        [
+          19,
+          "Sala de estar y comedor de Raulí"
+        ],
+        [
+          16,
+          "Cocina"
+        ],
+        [
+          17,
+          "Dormitorio con camarote"
+        ],
+        [
+          18,
+          "Baño"
+        ],
+        [
+          20,
+          "Jardín frente a las cabañas"
+        ]
+      ],
+      "opciones": [
+        {
+          "nombre": "Cabaña Raulí",
+          "superficie": 55,
+          "textos": [
+            "Dos dormitorios, uno con cama matrimonial y otro con camarote y cama de una plaza. Cuenta con un baño, living con futón, cocina americana totalmente equipada y terraza con mesa y asientos.",
+            "Calefacción a combustión lenta con leña incluida y TV."
+          ],
+          "tarifas": [
+            [
+              4,
+              65000,
+              75000
+            ],
+            [
+              5,
+              75000,
+              90000
+            ]
+          ]
+        },
+        {
+          "nombre": "Cabaña Coigüe",
+          "superficie": 120,
+          "textos": [
+            "En el primer piso hay dos dormitorios matrimoniales, un baño, living, cocina americana totalmente equipada y terraza con mesa y asientos.",
+            "El segundo piso tiene un baño y un espacio abierto con dos camas matrimoniales, un camarote y tres camas individuales.",
+            "Calefacción a combustión lenta con leña incluida y TV."
+          ],
+          "tarifas": [
+            [
+              10,
+              135000,
+              150000
+            ],
+            [
+              13,
+              175000,
+              195000
+            ]
+          ]
+        },
+        {
+          "nombre": "Departamento Roble",
+          "superficie": 30,
+          "textos": [
+            "Monoambiente con cama matrimonial, baño, cocina americana y sala de estar con futón. Incluye TV y aire acondicionado."
+          ],
+          "tarifas": [
+            [
+              2,
+              50000,
+              60000
+            ]
+          ]
+        },
+        {
+          "nombre": "Departamento Lenga",
+          "superficie": 30,
+          "textos": [
+            "Monoambiente con cama matrimonial, baño, cocina americana y sala de estar con futón. Incluye TV y aire acondicionado."
+          ],
+          "tarifas": [
+            [
+              2,
+              50000,
+              60000
+            ]
+          ]
+        }
+      ]
+    },
+    "hostal": {
+      "nombre": "Hostal",
+      "titulo": "nuestro hostal",
+      "etiqueta": "Habitaciones",
+      "detalle": "Neltume",
+      "descripcion": "El hostal recibe hasta 13 personas en seis habitaciones para no fumadores. La construcción rústica combina madera nativa, aislación térmica y pisos sólidos de coigüe vitrificado. Todas las habitaciones tienen baño privado y TV. El desayuno está incluido y se sirve en el comedor común.",
+      "fotos": [
+        [
+          3,
+          "Habitación de madera con cama doble"
+        ],
+        [
+          2,
+          "Dormitorio con revestimiento de madera"
+        ],
+        [
+          14,
+          "Fachada de madera"
+        ]
+      ],
+      "opciones": [
+        {
+          "nombre": "Habitación matrimonial",
+          "resumen": "4 habitaciones",
+          "superficie": 15,
+          "textos": [
+            "Hay cuatro habitaciones de este tipo, cada una con cama matrimonial, terraza y aire acondicionado."
+          ],
+          "tarifas": [
+            [
+              2,
+              55000,
+              60000
+            ]
+          ]
+        },
+        {
+          "nombre": "Habitación Mañío · Triple",
+          "superficie": 20,
+          "textos": [
+            "Una cama matrimonial y una cama de una plaza. Calefacción eléctrica."
+          ],
+          "tarifas": [
+            [
+              3,
+              70000,
+              80000
+            ]
+          ]
+        },
+        {
+          "nombre": "Habitación Luma · Doble twin",
+          "superficie": 20,
+          "textos": [
+            "Dos camas de una plaza y calefacción eléctrica."
+          ],
+          "tarifas": [
+            [
+              2,
+              55000,
+              60000
+            ]
+          ]
+        }
+      ]
+    },
+    "camping": {
+      "nombre": "Camping",
+      "titulo": "nuestro camping",
+      "etiqueta": "El entorno del camping",
+      "detalle": "Río Fuy",
+      "descripcion": "Tenemos 24 sitios autorizados por el Servicio de Salud, con acceso directo al río Fuy. Hay sitios para grupos de 2 a 3, de 5 a 6 y de 8 personas.",
+      "fotos": [
+        [
+          7,
+          "Vista aérea del bosque y el agua en la zona"
+        ],
+        [
+          12,
+          "Neltume entre las montañas"
+        ],
+        [
+          4,
+          "Paisaje lacustre de la región"
+        ]
+      ],
+      "temporadas": "Temporada baja de octubre al 15 de enero. Temporada alta del 16 de enero a abril.",
+      "opciones": [
+        {
+          "nombre": "Camping por persona",
+          "resumen": "Sitios para 2 a 3, 5 a 6 y 8 personas",
+          "textos": [
+            "18 sitios equipados con sector techado, quincho de ladrillo para asados, mesa, conexión eléctrica y ampolletas.",
+            "Los otros 6 sitios tienen conexión eléctrica. Puedes solicitar toldos, mesas y parrillas con anticipación, sujetos a disponibilidad.",
+            "Hay 4 baños y 4 duchas para hombres, y otros 4 baños y 4 duchas para mujeres. También hay 3 lavaplatos y 2 lavaderos."
+          ],
+          "tarifas": [
+            [
+              "Adulto",
+              8000,
+              10000
+            ],
+            [
+              "Niños de 3 a 10 años",
+              5000,
+              5000
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "telefonos": [
+    "+56 9 6606 5083"
+  ],
+  "instagram": "Losalamosdelhuilo",
+  "facebook": "Cabañas los Alamos Neltume",
+  "presentacion": "Somos una pequeña empresa familiar y te recibimos personalmente en Neltume, cerca de la Reserva Biológica Huilo-Huilo. Desde el alojamiento tienes acceso directo al río Fuy. También contamos con tinajas de agua caliente y un punto de reciclaje."
+}
