@@ -54,7 +54,7 @@ export default function Galeria({ room }) {
     revelar(dialog.current.querySelector('.viewer-stage'), 12, 0.35)
   }
 
-  return <div className="album" role="group" aria-label={'Fotos de ' + room.etiqueta} onKeyDown={keyboard}>
+  return <div className="album" role="group" aria-label={'Fotos de ' + (room.etiqueta || room.nombre)} onKeyDown={keyboard}>
     <div className="gallery">
       <button className="arrow" aria-label="Foto anterior" onClick={() => select(index - 1)} />
       <button className="photo" onClick={open} aria-label={'Ampliar foto: ' + alt} {...swipe}>
@@ -66,11 +66,11 @@ export default function Galeria({ room }) {
     <div className="thumbs">
       {room.fotos.map(([num, label], i) =>
         <button key={num} aria-current={i === index} aria-label={'Ver foto: ' + label} onClick={() => select(i)}>
-          <img src={foto(num)} alt="" loading="lazy" />
+          <img src={typeof num === "string" ? foto("miniaturas/" + num) : foto(num)} alt="" loading="lazy" />
         </button>)}
     </div>
     <aside><span aria-live="polite">{index + 1} / {count} · {alt}</span><span>{room.detalle}</span></aside>
-    <dialog ref={dialog} className="viewer" aria-label={room.etiqueta} onClose={() => setZoom(false)}
+    <dialog ref={dialog} className="viewer" aria-label={(room.etiqueta || room.nombre)} onClose={() => setZoom(false)}
       onClick={event => {
         if (!event.target.closest("button")) dialog.current.close()
       }}>

@@ -14,7 +14,7 @@ for (const key of ['', 'hostal', 'cabanas', 'camping']) {
     assert.doesNotMatch(html, /wa\.me|api\.whatsapp|undefined/)
     assert.match(html, /Consultar por WhatsApp/)
     assert.equal(html.match(/<form /g)?.length, 1)
-    for (const tipo of ["Cabaña", "Hospedaje", "Camping"]) assert.ok(html.includes("</i>" + tipo))
+    for (const tipo of ["Cabaña", "Hospedaje", "Camping"]) assert.ok(html.includes("</svg>" + tipo))
     for (const [id, room] of Object.entries(data.alojamientos)) {
       if (!key || id === key) assert.ok(html.includes(room.descripcion))
     }
@@ -39,7 +39,7 @@ test('Precios de temporada baja y alta en el resumen y las fichas', () => {
       ['10 personas',135000,150000],['13 personas',175000,195000],
       ['2 personas',50000,60000],['2 personas',50000,60000]],
     hostal: [['2 personas',55000,60000],['3 personas',70000,80000],['2 personas',55000,60000]],
-    camping: [['Adulto',8000,10000],['Niños de 3 a 10 años',5000,5000]]
+    camping: [['Adulto',10000,10000],['Niños de 3 a 10 años',5000,5000]]
   }
   function prices(html) {
     return [...html.matchAll(/<th scope="row">([^<]+)<\/th><td>\$([\d.]+)<\/td><td>\$([\d.]+)<\/td>/g)]
@@ -89,8 +89,17 @@ test('Las galerías tienen miniaturas y visor accesible en todas las rutas', () 
   for (const [key, room] of Object.entries(data.alojamientos)) {
     for (const path of ['dist/index.html', 'dist/' + key + '/index.html']) {
       const html = read(path)
-      assert.ok(html.includes('<dialog class="viewer" aria-label="' + room.etiqueta + '"'))
-      for (const [, alt] of room.fotos) assert.ok(html.includes('aria-label="Ver foto: ' + alt + '"'))
+      const fotos = room.fotos ?? room.opciones.flatMap(opcion => opcion.fotos)
+      const galerias = !room.fotos && path !== 'dist/index.html'
+        ? room.opciones.map(opcion => opcion.nombre) : [room.etiqueta]
+      for (const titulo of galerias) {
+        assert.ok(html.includes('<dialog class="viewer" aria-label="' + titulo + '"'))
+      }
+      for (const [id, alt] of fotos) {
+        assert.ok(html.includes('aria-label="Ver foto: ' + alt + '"'))
+        assert.ok(existsSync('dist/assets/' + id + '.webp'))
+        if (typeof id === 'string') assert.ok(html.includes('/assets/miniaturas/' + id + '.webp'))
+      }
       assert.ok(html.includes('aria-label="Cerrar galería"'))
     }
   }
@@ -117,7 +126,7 @@ test('Consulta familiar conserva cuatro campos al abrir WhatsApp', () => {
 
 test('Tu descanso comienza aquí navega dentro del inicio', () => {
   const html = read('dist/index.html')
-  const opciones = html.split('<section id="alojamientos">')[1].split('</section>')[0]
+  const opciones = html.split('<section id="alojamientos"')[1].split('</section>')[0]
   for (const id of Object.keys(data.alojamientos)) {
     assert.ok(opciones.includes('href="#' + id + '"'))
   }

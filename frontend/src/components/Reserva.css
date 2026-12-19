@@ -1,37 +1,104 @@
-#contacto{padding:clamp(20px,5vw,70px) 12px;background:#f4f8f5}
-.reserva{--verde:#1b4334;--borde:1.5px solid #d8e3dc;--pad:clamp(16px,4vw,30px);max-width:650px;margin:auto;border:1px solid #d8e3dc;border-radius:22px;overflow:hidden;background:white;color:#162c19;font:16px/1.35 Arial,sans-serif;box-shadow:0 12px 32px #153c2b0c}
-.intro-reserva{background:linear-gradient(125deg,var(--verde),#2c694f);color:white;padding:var(--pad)}
-.intro-reserva span{display:inline-block;background:#ffffff2b;padding:6px 13px;border-radius:30px;font-size:.84em;text-transform:uppercase;letter-spacing:.06em;font-weight:bold}
-.intro-reserva h2{font:bold clamp(25px,4vw,30px)/1.2 Arial,sans-serif;letter-spacing:-.035em;color:white;margin:16px 0 9px}
-.intro-reserva p{margin:0;color:#e2ece7;font-size:1.05em}
-.campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 15px;padding:var(--pad)}
+#contacto {
+  background:#fffcf6;
+  padding:clamp(36px,6vw,84px) 5%;
+}
+.reserva {
+  --borde:1px solid #bca58e;
+  max-width:1120px;
+  margin:auto;
+  display:grid;
+  grid-template-columns: .82fr 1.18fr;
+  gap:clamp(36px,6vw,84px);
+}
+.intro-reserva {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+}
+.intro-reserva span {
+  font-size:clamp(14px,1.3vw,17px);
+  text-transform:uppercase;
+  color:#176784;
+  letter-spacing:.06em;
+}
+.intro-reserva h2 {
+  text-transform:lowercase;
+  margin:18px 0 0;
+  max-width:9ch;
+}
+.intro-reserva p {margin:20px 0 30px;max-width:38ch}
+.intro-reserva::after {
+  content:"";
+  width:100%;
+  flex:1;
+  min-height:235px;
+  background:url(/assets/7.webp) center/cover;
+  border:14px solid transparent;
+  border-image:url(/assets/marco.png) 185 stretch;
+  box-sizing:border-box;
+}
+.campos {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:20px 18px;
+  font-size:17px;
+}
 .campos fieldset,.campos .ancho{grid-column:1/-1}
 .campos fieldset,.campos legend{min-width:0;padding:0;border:0;margin:0;width:100%}
-.campos legend,.campo{font-weight:700;display:block;margin-bottom:8px}
-.campos b,.campos small{float:right;color:#2e654d}
-.campos small{font-size:.9em;font-weight:400;color:#5e7067}
+.campos legend,.campo{display:block;margin-bottom:6px}
+.campos legend{color:#176784;text-transform:uppercase;letter-spacing:.035em}
+.campos b{color:var(--red)}
+.campos small{font-size:.85em;color:#745848}
 .tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tipos label{position:relative;cursor:pointer}
 .tipos input{position:absolute;opacity:0;width:1px;height:1px}
-.tipos span{display:grid;place-items:center;gap:3px;padding:12px 0;background:#f5f9f6;border:var(--borde);border-radius:14px;font-size:1.1em;font-weight:bold}
-.tipos i{font:normal 21px/1.3 Arial}
-.tipos input:checked+span{background:var(--verde);color:white;border-color:var(--verde);box-shadow:0 7px 16px #153c2b30}
-.tipos input:focus-visible+span,.reserva :focus-visible{outline:3px solid #448369;outline-offset:2px}
-.campos input:not([type=radio]),.campos textarea,.contador{width:100%;min-width:0;background:white;border:var(--borde);border-radius:13px;display:block;font:inherit;color:#1c2620;padding:13px 15px;min-height:51px}
-.campos textarea{resize:vertical;min-height:82px}
-.campos .contador{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;font-size:19px;font-weight:bold}
+.tipos span{
+  display:grid;
+  place-items:center;
+  gap:6px;
+  padding:12px 0;
+  background:#f8f0e3;
+  border:1px solid #dfcdb7;
+  border-radius:3px;
+}
+.tipos svg{color:var(--red)}
+.tipos label:hover span{border-color:var(--red)}
+.tipos input:checked+span{background:var(--red);color:white;border-color:var(--red)}
+.tipos input:checked+span svg{color:var(--gold)}
+.tipos input:focus-visible+span,.reserva :focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.campos input:not([type=radio]),.campos textarea,.campos .contador{
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:48px;
+  background:white;
+  border:var(--borde);
+  border-radius:3px;
+  font:inherit;
+  color:inherit;
+  padding:10px 12px;
+}
+.campos textarea{resize:vertical;min-height:84px}
+.campos .contador{display:flex;align-items:center;justify-content:space-between;padding:4px;font-size:19px}
 .reserva button{cursor:pointer}
-.contador button{border:1px solid #d8e3dc;border-radius:10px;background:#f5f9f6;color:var(--verde);font:bold 22px Arial;width:40px;height:40px}
-.reserva button:disabled{opacity:.35;cursor:default}
-.enviar{display:flex;align-items:center;justify-content:center;gap:10px;background:#21794f;color:white;font:bold 19px Arial;padding:16px 6px;border:0;border-radius:13px;box-shadow:0 9px 18px #21794f33}
-.enviar:enabled:hover,.contador button:enabled:hover{background:var(--verde);color:white}
-.campos p,.campos output.ancho{margin:-9px 0 0;text-align:center;color:#586c62;font-size:15px}
-.campos p[role=alert]{color:#a32d20}
+.contador button{border:0;border-radius:2px;background:#f8f0e3;color:var(--red);font:24px Georgia,serif;width:40px;height:40px}
+.reserva button:disabled{opacity:.4;cursor:default}
+.enviar{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--red);color:white;font:19px Georgia,serif;padding:15px 6px;border:0;border-radius:3px}
+.enviar svg{color:var(--gold)}
+.enviar:enabled:hover,.contador button:enabled:hover{background:#873328;color:var(--gold)}
+.campos p,.campos output.ancho{margin:-8px 0 0;text-align:center;color:#745848;font-size:15px}
+.campos output.ancho{color:#176784}
+.campos p[role=alert]{color:var(--red)}
+@media(max-width:940px){
+  .reserva{grid-template-columns:1fr;max-width:620px;gap:22px}
+  .intro-reserva h2,.intro-reserva p{max-width:none}
+  .intro-reserva p{margin:14px 0 0}
+  .intro-reserva::after{display:none}
+}
 @media(max-width:540px){
-  .campos{gap:16px 9px}
+  .campos{gap:16px 10px;font-size:16px}
   .campos>label{grid-column:1/-1}
-  .tipos{gap:5px}
-  .tipos span{font-size:clamp(13px,3.6vw,16px)}
-  .campos .contador{padding:5px}
-  .enviar{font-size:16px}
+  .tipos{gap:6px}
+  .tipos span{font-size:clamp(14px,4vw,16px)}
+  .enviar{font-size:17px}
 }

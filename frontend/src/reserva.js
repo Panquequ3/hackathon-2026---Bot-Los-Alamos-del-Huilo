@@ -24,9 +24,9 @@ export function enlaceReserva({ entrada, salida, personas, notas = '', tipo = 'c
 }
 
 export const tipos = {
-  cabanas: { nombre: 'Cabaña', icono: '🏡', max: 13 },
-  hostal: { nombre: 'Hospedaje', icono: '🛏️', max: 13 },
-  camping: { nombre: 'Camping', icono: '⛺', max: 8 }
+  cabanas: { nombre: 'Cabaña', max: 13 },
+  hostal: { nombre: 'Hospedaje', max: 13 },
+  camping: { nombre: 'Camping', max: 8 }
 }
 
 export function consulta({ tipo, entrada, salida, adultos, menores, nombre, correo = '', notas = '' }) {

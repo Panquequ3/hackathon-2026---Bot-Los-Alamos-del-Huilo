@@ -10,31 +10,9 @@
     "cabanas": {
       "nombre": "Cabañas",
       "titulo": "cabañas y departamentos",
-      "etiqueta": "Cabaña Raulí",
-      "detalle": "55 m²",
+      "etiqueta": "Galería de alojamientos",
+      "detalle": "Neltume",
       "descripcion": "Elige entre dos cabañas para grupos y dos departamentos para parejas. Todos son espacios para no fumadores. Puedes solicitar una parrilla para asados con anticipación, sujeta a disponibilidad.",
-      "fotos": [
-        [
-          19,
-          "Sala de estar y comedor de Raulí"
-        ],
-        [
-          16,
-          "Cocina"
-        ],
-        [
-          17,
-          "Dormitorio con camarote"
-        ],
-        [
-          18,
-          "Baño"
-        ],
-        [
-          20,
-          "Jardín frente a las cabañas"
-        ]
-      ],
       "opciones": [
         {
           "nombre": "Cabaña Raulí",
@@ -53,6 +31,28 @@
               5,
               75000,
               90000
+            ]
+          ],
+          "fotos": [
+            [
+              19,
+              "Sala de estar y comedor de Raulí"
+            ],
+            [
+              16,
+              "Cocina"
+            ],
+            [
+              17,
+              "Dormitorio con camarote"
+            ],
+            [
+              18,
+              "Baño"
+            ],
+            [
+              20,
+              "Jardín frente a las cabañas"
             ]
           ]
         },
@@ -75,6 +75,28 @@
               175000,
               195000
             ]
+          ],
+          "fotos": [
+            [
+              "coigue_1",
+              "Cabaña Coigüe · Dormitorio matrimonial junto a la ventana"
+            ],
+            [
+              "coigue_2",
+              "Cabaña Coigüe · Baño con ducha"
+            ],
+            [
+              "coigue_3",
+              "Cabaña Coigüe · Dormitorio con camarote"
+            ],
+            [
+              "coigue_4",
+              "Cabaña Coigüe · Segundo dormitorio matrimonial"
+            ],
+            [
+              "coigue_5",
+              "Cabaña Coigüe · Vista del dormitorio y la sala de estar"
+            ]
           ]
         },
         {
@@ -88,6 +110,24 @@
               2,
               50000,
               60000
+            ]
+          ],
+          "fotos": [
+            [
+              "roble_1",
+              "Departamento Roble · Dormitorio y TV"
+            ],
+            [
+              "roble_2",
+              "Departamento Roble · Cama matrimonial junto a la cocina"
+            ],
+            [
+              "roble_3",
+              "Departamento Roble · Cocina y comedor"
+            ],
+            [
+              "roble_4",
+              "Departamento Roble · Baño"
             ]
           ]
         },
@@ -103,6 +143,24 @@
               50000,
               60000
             ]
+          ],
+          "fotos": [
+            [
+              "lenga_1",
+              "Departamento Lenga · Cocina y sala de estar"
+            ],
+            [
+              "lenga_2",
+              "Departamento Lenga · Vista del monoambiente desde el futón"
+            ],
+            [
+              "lenga_3",
+              "Departamento Lenga · Cama matrimonial y cocina"
+            ],
+            [
+              "lenga_4",
+              "Departamento Lenga · Baño"
+            ]
           ]
         }
       ]
@@ -113,20 +171,6 @@
       "etiqueta": "Habitaciones",
       "detalle": "Neltume",
       "descripcion": "El hostal recibe hasta 13 personas en seis habitaciones para no fumadores. La construcción rústica combina madera nativa, aislación térmica y pisos sólidos de coigüe vitrificado. Todas las habitaciones tienen baño privado y TV. El desayuno está incluido y se sirve en el comedor común.",
-      "fotos": [
-        [
-          3,
-          "Habitación de madera con cama doble"
-        ],
-        [
-          2,
-          "Dormitorio con revestimiento de madera"
-        ],
-        [
-          14,
-          "Fachada de madera"
-        ]
-      ],
       "opciones": [
         {
           "nombre": "Habitación matrimonial",
@@ -140,6 +184,20 @@
               2,
               55000,
               60000
+            ]
+          ],
+          "fotos": [
+            [
+              "habitacion_matrimonial_1",
+              "Habitación matrimonial con terraza"
+            ],
+            [
+              "habitacion_matrimonial_2",
+              "TV y armario de la habitación matrimonial"
+            ],
+            [
+              "habitacion_matrimonial_3",
+              "Baño privado de la matrimonial"
             ]
           ]
         },
@@ -155,6 +213,20 @@
               70000,
               80000
             ]
+          ],
+          "fotos": [
+            [
+              "habitaciones_manio_1",
+              "Cama matrimonial de Mañío"
+            ],
+            [
+              "habitaciones_manio_2",
+              "Camas matrimonial e individual de Mañío"
+            ],
+            [
+              "habitaciones_manio_3",
+              "Baño privado de Mañío"
+            ]
           ]
         },
         {
@@ -169,6 +241,20 @@
               55000,
               60000
             ]
+          ],
+          "fotos": [
+            [
+              "habitaciones_luma_1",
+              "Dos camas individuales en Luma"
+            ],
+            [
+              "habitaciones_luma_2",
+              "TV y ventana de Luma"
+            ],
+            [
+              "habitaciones_luma_3",
+              "Baño privado de Luma"
+            ]
           ]
         }
       ]
@@ -181,16 +267,80 @@
       "descripcion": "Tenemos 24 sitios autorizados por el Servicio de Salud, con acceso directo al río Fuy. Hay sitios para grupos de 2 a 3, de 5 a 6 y de 8 personas.",
       "fotos": [
         [
-          7,
-          "Vista aérea del bosque y el agua en la zona"
+          "camping_3",
+          "Sitio techado con carpa y parrilla"
         ],
         [
-          12,
-          "Neltume entre las montañas"
+          "camping_15",
+          "Sitios junto al bosque"
         ],
         [
-          4,
-          "Paisaje lacustre de la región"
+          "camping_17",
+          "Vista del camping desde el prado"
+        ],
+        [
+          "camping_4",
+          "Carpa junto al quincho"
+        ],
+        [
+          "camping_7",
+          "Quincho con parrilla de ladrillo"
+        ],
+        [
+          "camping_8",
+          "Zona de juegos y sitios techados"
+        ],
+        [
+          "camping_9",
+          "Cama elástica junto a los árboles"
+        ],
+        [
+          "camping_16",
+          "Cama elástica a la sombra"
+        ],
+        [
+          "camping_13",
+          "Prado a la sombra de los árboles"
+        ],
+        [
+          "camping_14",
+          "Claro entre los árboles"
+        ],
+        [
+          "camping_5",
+          "Vista de los sitios desde el prado"
+        ],
+        [
+          "camping_6",
+          "Vegetación entre sitios"
+        ],
+        [
+          "camping_10",
+          "Construcción de madera entre los sitios"
+        ],
+        [
+          "camping_12",
+          "Exterior de la construcción de madera"
+        ],
+        [
+          "camping_1",
+          "Lavamanos y cabinas"
+        ],
+        [
+          "camping_11",
+          "Lavamanos del camping"
+        ],
+        [
+          "camping_2",
+          "Duchas con cortinas"
+        ],
+        [
+          "camping_18",
+          "Sector de duchas"
+        ],
+        [
+          "camping_19",
+          "Interior de una ducha"
         ]
       ],
       "temporadas": "Temporada baja de octubre al 15 de enero. Temporada alta del 16 de enero a abril.",
@@ -206,7 +356,7 @@
           "tarifas": [
             [
               "Adulto",
-              8000,
+              10000,
               10000
             ],
             [
@@ -223,6 +373,6 @@
     "+56 9 6606 5083"
   ],
   "instagram": "Losalamosdelhuilo",
-  "facebook": "Cabañas los Alamos Neltume",
+  "facebookUrl": "https://www.facebook.com/share/19brced6hA/",
   "presentacion": "Somos una pequeña empresa familiar y te recibimos personalmente en Neltume, cerca de la Reserva Biológica Huilo-Huilo. Desde el alojamiento tienes acceso directo al río Fuy. También contamos con tinajas de agua caliente y un punto de reciclaje."
 }

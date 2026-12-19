@@ -13,10 +13,10 @@ h2,.room h1{font:500 clamp(48px,8.6vw,150px)/1 Arial,sans-serif;letter-spacing:-
 .headline div{text-align:right}
 .headline h1{font:bold 7.37vw/1.02 Arial,sans-serif;letter-spacing:-.06em;color:var(--gold);white-space:nowrap;transform:scaleX(.92);transform-origin:left;text-shadow:none}
 .brand{position:absolute;bottom:7%;left:5%}
-.brand img{width:clamp(78px,9vw,145px);display:block}
+.brand{width:clamp(78px,9vw,145px);aspect-ratio:118/87}
 .post{position:absolute;bottom:-2%;height:min(64%,43vw);aspect-ratio:68/573;left:46%}
 .post:after{content:"";position:absolute;inset:0;background:url(/assets/palo_letrero_inicio.png) center/contain no-repeat;pointer-events:none}
-.post a{position:absolute;left:53%;width:482%;transition:filter .25s}
+.post > a{position:absolute;left:53%;width:482%;transition:filter .25s}
 .post a:hover,.post a:focus-visible{filter:hue-rotate(22deg) saturate(1.35) brightness(1.2)}
 .post img{display:block;width:100%}
 .post .cabanas{top:1%;left:38%}
@@ -25,6 +25,7 @@ h2,.room h1{font:500 clamp(48px,8.6vw,150px)/1 Arial,sans-serif;letter-spacing:-
 .post .contact{bottom:15%;width:378%;left:80%}
 header,header nav,.other,#alojamientos div{display:flex;align-items:center;justify-content:space-between}
 header{position:sticky;top:0;z-index:3;background:#af5143;color:white;padding:0 5%;height:80px}
+header > span > a{display:block;transform-origin:top center}
 header img{display:block;width:100px}
 header nav{height:100%;text-transform:uppercase;font-size:1.8vw;letter-spacing:-.05em}
 header nav a{padding:0 1.3vw;display:grid;align-items:center;height:100%;position:relative}
@@ -32,9 +33,10 @@ header nav a:last-child{color:var(--gold)}
 header nav a:before{content:"";position:absolute;inset:0;transform:skew(-32deg);background:var(--blue);z-index:-1;opacity:0}
 header nav a[aria-current="location"]:before{opacity:1}
 @media(prefers-reduced-motion:no-preference){header nav a:before{transition:opacity .22s ease}}
-#historia{background:url(/assets/20.webp) center/cover;padding:5vw 5vw 0;overflow:hidden}
+#historia::before{background:url(/assets/20.webp) center/cover}
+#historia{padding:5vw 5vw 0;overflow:hidden}
 #historia h2,#alojamientos h2,#neltume h2,footer h2{color:#fff18b;text-shadow:0 2px 12px #23180055}
-#alojamientos{margin:10vw 2vw 4vw;border-radius:21vw;background:linear-gradient(#00548977,transparent 55%,#001e30bc),url(/assets/4.webp) center/cover;padding:11vw 8vw 7vw;color:white;min-height:80vw;display:flex;flex-direction:column}
+#alojamientos{margin:10vw 2vw 4vw;border-radius:21vw;padding:11vw 8vw 7vw;color:white;min-height:80vw;display:flex;flex-direction:column}
 #alojamientos p{font:3.2vw Arial;margin-top:.5em}
 #alojamientos div{margin-top:auto;justify-content:center;gap:4vw;font-size:3vw}
 .room{padding:6vw 3vw}
@@ -50,11 +52,17 @@ aside{display:flex;justify-content:space-between;margin-top:.45em}
 .cta{display:inline-block;padding:.65em 1.5em;background:var(--red);color:white;border-radius:3px}
 .other{padding:4vw 12vw;font-size:clamp(16px,3vw,42px);color:var(--blue)}
 #neltume,footer{padding:9vw 7vw;color:white}
-#neltume{background:linear-gradient(90deg,#001b19dc,transparent),url(/assets/8.webp) center/cover}
+#neltume::before{background:linear-gradient(90deg,#001b19dc,transparent),url(/assets/8.webp) center/cover}
 #neltume p{max-width:32em;text-shadow:0 1px 3px black}
 footer{text-align:center;background:#974536}
+.redes{display:flex;justify-content:center;flex-wrap:wrap;gap:.5em 1.5em;margin-top:1.5em}
+.redes a{display:inline-flex;align-items:center;gap:.5em;min-height:44px}
+.redes svg{width:26px;height:26px;flex:none}
+.redes a[href]:is(:hover,:focus-visible){color:var(--gold)}
 footer .cta{background:var(--gold);color:#702d22}
 .back{display:block;margin-top:3em}
+.creditos{display:block;margin-top:2em;padding-top:1.5em;border-top:1px solid #ffffff55;font-size:clamp(14px,1.2vw,16px);line-height:2}
+.creditos a{display:inline-block;color:var(--gold)}
 @media(max-aspect-ratio:1/1){
 .cover{background-position:37% center}
 .headline{left:4%;width:92%;font-size:4vw}
@@ -67,7 +75,8 @@ header{padding:0 3%}
 header img{width:64px}
 header nav{display:grid;grid-template-columns:auto auto;height:72px;font-size:clamp(11px,3.1vw,18px);text-align:center}
 header nav a:before{transform:none!important}
-#historia{padding-top:9vw;background-position:65% center}
+#historia{padding-top:9vw}
+#historia::before{background-position:65% center}
 #alojamientos{padding:12vw 7vw;min-height:120vw}
 #alojamientos p{font-size:5vw}
 #alojamientos div{font-size:4.5vw;gap:3vw}
@@ -106,7 +115,7 @@ footer .cta{margin:.25em}
 
 .headline span{display:block}
 .entering .headline>span,.entering .headline h1 span,.entering .headline div{opacity:0}
-#historia{position:relative}
+#alojamientos::before{background:linear-gradient(#00548977,transparent 55%,#001e30bc),url(/assets/4.webp) center/cover}
 .board{display:block;width:min(50vw,535px);margin:1rem 0 -5rem}
 #historia details{position:absolute;bottom:1rem;right:5%;background:#fffcf6;color:#552e1f;padding:.55rem 1rem;border-radius:5px;font-size:1rem;max-width:min(90%,440px)}
 #historia summary{cursor:pointer}
@@ -116,7 +125,7 @@ footer .cta{margin:.25em}
   .headline{width:min(80%,995px);left:50%;transform:translateX(-50%);font-size:min(2vw,26px);top:9%}
   .headline h1{font-size:min(7.15vw,95px)}
   .post{height:min(62%,42vw,590px)}
-  .brand img{width:min(8vw,110px)}
+  .brand{width:min(8vw,110px)}
   header{height:68px;padding-inline:max(5%,(100% - 1180px)/2)}
   header img{width:84px}
   header nav{font-size:min(1.8vw,20px)}
@@ -167,4 +176,33 @@ footer .cta{margin:.25em}
   .scroll-hint.visible{transition:opacity .6s .3s,visibility 0s .3s}
   .scroll-hint.visible svg{animation:invitar 1.4s .6s ease-in-out 3}
   @keyframes invitar{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
+}
+
+.paisaje{position:relative;isolation:isolate;overflow:hidden}
+.paisaje::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .paisaje{--recorrido:clamp(34px,5vw,78px)}
+  .paisaje::before{
+    inset-block:calc(-1 * var(--recorrido));
+    transform:translate3d(0,calc(var(--avance,0) * var(--recorrido)),0);
+  }
+}
+
+.room .precio-inicial{display:flex;align-items:center;flex-wrap:wrap;gap:.3em .5em;background:#813222;color:white;padding:.7em 1em;font:600 clamp(15px,1.5vw,19px)/1.3 Arial,sans-serif}
+.precio-inicial strong{color:var(--gold);font-size:1.65em}
+.ficha td,#tarifas td{font-weight:700;color:#813222;background:#fff1d9;font-size:clamp(15px,4.5vw,23px)}
+.ficha table{margin:1em 0}
+
+.cartel-redes{position:fixed;z-index:4;right:max(4px,env(safe-area-inset-right));bottom:max(120px,env(safe-area-inset-bottom));width:clamp(116px,10vw,144px);aspect-ratio:2.55;margin:0;gap:0;flex-wrap:nowrap;align-items:center;padding:0 8px 0 20px;color:#ffe5b9;filter:drop-shadow(0 2px 2px #37160055)}
+.cartel-redes:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(178deg,#63100720 0 1px,transparent 1px 4px),linear-gradient(100deg,#912317,#bf4129 55%,#912317);clip-path:polygon(0 50%,15% 0,100% 3%,100% 98%,15% 100%)}
+.cartel-redes a{flex:1;justify-content:center;min-height:44px;height:100%}
+.cartel-redes svg{width:64%;height:auto}
+
+@media(prefers-reduced-motion:no-preference){
+  .cartel-redes{transition:transform .75s cubic-bezier(.2,.7,.3,1)}
+  .entering .cartel-redes,.cartel-redes.esperando{
+    visibility:hidden;
+    transform:translateX(calc(100% + 16px + env(safe-area-inset-right,0px)));
+    transition:none;
+  }
 }

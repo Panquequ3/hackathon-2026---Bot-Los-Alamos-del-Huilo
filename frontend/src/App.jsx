@@ -17,16 +17,35 @@ function Enlaces({ internos = false }) {
   ))
 }
 
+function Redes({ cartel = false }) {
+  return <div className={cartel ? "redes cartel-redes" : "redes"}>
+    <a aria-label="Instagram" href={'https://www.instagram.com/' + data.instagram + '/'} target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="6" />
+        <circle cx="12" cy="12" r="4.5" />
+        <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none" />
+      </svg>
+      {!cartel && "Instagram"}
+    </a>
+    <a aria-label="Facebook" href={data.facebookUrl} target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.008 1.792-4.668 4.533-4.668 1.312 0 2.686.234 2.686.234v2.953h-1.513c-1.49 0-1.956.925-1.956 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12Z" />
+      </svg>
+      {!cartel && "Facebook"}
+    </a>
+  </div>
+}
+
 function Portada() {
   return <section className="cover" id="inicio">
     <div className="headline"><span>¿Necesitas desconectarte?</span><h1><span>Los Álamos del Huilo</span></h1><div>es tu mejor opción</div></div>
-    <nav onClick={deslizarLetrero} className="post" aria-label="Elige alojamiento">
+    <nav onClick={deslizarLetrero} className="post" aria-label="Alojamientos, contacto y redes sociales">
       {rooms.map(([id, room]) => <a className={id} key={id} href={"#" + id}>
         <img src={'/assets/ver_' + id + '_inicio.png'} alt={'Ver ' + room.nombre} />
       </a>)}
       <a className="contact" href="#contacto"><img src="/assets/contactanos_inicio.png" alt="Contáctanos" /></a>
     </nav>
-    <a className="brand" href="#historia" aria-label="Conócenos">{logo}</a>
+    <span className="brand" aria-hidden="true" />
     <a className="scroll-hint" href="#historia" aria-label="Desliza hacia abajo para conocer nuestra historia">
       Desliza
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -38,12 +57,12 @@ function Portada() {
 
 function Inicio({ elegir }) {
   return <>
-    <section id="historia"><h2>nuestra historia</h2>
+    <section id="historia" className="paisaje"><h2>nuestra historia</h2>
       <img className="board" src="/assets/neltume.png" alt="Letrero de madera con nuestra historia" />
       <details><summary>Leer nuestra historia</summary>{data.historia.map(text => <p key={text}>{text}</p>)}</details>
     </section>
     <div className="presentacion"><p>{data.presentacion}</p><a className="cta" href="#tarifas">Comparar tarifas ↓</a></div>
-    <section id="alojamientos"><h2>tu descanso comienza aquí</h2>
+    <section id="alojamientos" className="paisaje"><h2>tu descanso comienza aquí</h2>
       <p>Conoce nuestras opciones de alojamiento</p><div onClick={deslizarLetrero}><Enlaces internos /></div>
     </section>
     <Resumen />
@@ -53,7 +72,7 @@ function Inicio({ elegir }) {
 
 function Contacto({ tipo, elegir }) {
   return <>
-    <section id="neltume"><h2>conoce Neltume</h2>
+    <section id="neltume" className="paisaje"><h2>conoce Neltume</h2>
       <p>Desde nuestra casa puedes bajar al río Fuy. Para seguir explorando, visita el Salto Huilo Huilo o continúa hasta Puerto Fuy para caminar junto al lago Pirihueico.</p>
       <a className="cta" href="https://sietelagos.cl/localidades-y-atractivos/neltume/">Explorar la zona ↗</a>
     </section>
@@ -63,9 +82,14 @@ function Contacto({ tipo, elegir }) {
       {data.telefonos.map(t => <a key={t} className="cta" href={'tel:' + t.replaceAll(' ', '')}>{t}</a>)}
       <p><a href={'mailto:' + data.correo}>{data.correo}</a></p>
       <a href="https://www.google.com/maps/search/?api=1&query=Los+Alamos+del+Huilo+Neltume">{data.direccion} ↗</a>
-      <p><a href={'https://www.instagram.com/' + data.instagram + '/'}>Instagram · @{data.instagram}</a></p>
-      <p>Facebook · {data.facebook}</p>
+      <Redes />
       <a className="back" href="/#inicio">{logo}</a>
+      <small className="creditos">
+        Diseñado y desarrollado por{' '}
+        <a href="https://www.linkedin.com/in/daniela-huenumán-oliva-b1468b3b6" target="_blank" rel="noopener noreferrer">Daniela Huenuman Oliva ↗</a>,{' '}
+        <a href="https://www.linkedin.com/in/alvaro-burgos-mdmy" target="_blank" rel="noopener noreferrer">Álvaro Burgos Andrade ↗</a> y{' '}
+        <a href="https://www.linkedin.com/in/francisco-contreras-ramos-a78b112b4" target="_blank" rel="noopener noreferrer">Francisco Contreras Ramos ↗</a>
+      </small>
     </footer>
   </>
 }
@@ -82,5 +106,6 @@ export default function App({ id }) {
       <div className="other"><Enlaces /></div>
     </>}</main>
     <Contacto tipo={tipo} elegir={elegir} />
+    <Redes cartel />
   </>
 }

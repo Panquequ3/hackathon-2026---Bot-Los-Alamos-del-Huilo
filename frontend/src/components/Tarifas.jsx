@@ -1,3 +1,4 @@
+import Galeria from './Galeria'
 import data from '../contenido.json'
 
 const pesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' })
@@ -30,13 +31,22 @@ function Tabla({ opciones, resumen = false }) {
   </table>
 }
 
+export function PrecioInicial({ room }) {
+  const tarifas = room.opciones.flatMap(opcion => opcion.tarifas)
+  const adultos = room.temporadas ? tarifas.filter(([grupo]) => grupo === 'Adulto') : tarifas
+  const minimo = Math.min(...adultos.map(([, baja]) => baja))
+  if (room.temporadas) return <p className="precio-inicial"><strong>{pesos.format(minimo)}</strong> por adulto · Todas las temporadas</p>
+  return <p className="precio-inicial">Desde <strong>{pesos.format(minimo)}</strong> por habitación · Temporada baja</p>
+}
+
 export function Fichas({ room }) {
   return room.opciones.map(opcion => <section className="ficha" key={opcion.nombre}>
     <h4>{opcion.nombre}</h4>
     {opcion.superficie && <b>{capacidad(opcion)}</b>}
-    {opcion.textos.map(t => <p key={t}>{t}</p>)}
     {room.temporadas && <p>{room.temporadas}</p>}
     <Tabla opciones={[opcion]} />
+    {opcion.textos.map(t => <p key={t}>{t}</p>)}
+    {opcion.fotos && <Galeria room={opcion} />}
   </section>)
 }
 
