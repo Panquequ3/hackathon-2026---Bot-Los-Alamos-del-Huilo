@@ -85,7 +85,15 @@ class ReservaDirectaRequest(BaseModel):
 
 def _construir_url_formulario_con_token(request: Request, token: str) -> str:
     """Resuelve la URL pública del formulario y agrega `?t=<token>` preservando `#fragment`."""
-    base_url = config.PUBLIC_FORM_URL or config.DEFAULT_PUBLIC_FORM_URL
+    base_url = config.PUBLIC_FORM_URL
+    if not base_url:
+        proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+        if host:
+            base_url = f"{proto}://{host}/formulario"
+
+    if not base_url:
+        return ""
 
     partes = urlsplit(base_url)
     query_items = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "t"]

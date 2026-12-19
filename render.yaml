@@ -16,7 +16,7 @@ services:
       - key: BOT_TRIGGER_MODE
         value: cta_url
       - key: PUBLIC_FORM_URL
-        value: https://web-los-alamos.onrender.com/#contacto
+        sync: false
       - key: SESSION_TOKEN_TTL_SEGUNDOS
         value: "86400"
       - key: WHATSAPP_FLOW_ID
