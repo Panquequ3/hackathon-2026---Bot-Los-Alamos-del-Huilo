@@ -2,13 +2,18 @@ from collections import deque
 from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import re
+import threading
 import time
 import unicodedata
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 
 load_dotenv()
 
@@ -23,6 +28,7 @@ PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID", "")
 WHATSAPP_FLOW_ID = os.getenv("WHATSAPP_FLOW_ID", "").strip()
 WHATSAPP_FLOW_MODE = os.getenv("WHATSAPP_FLOW_MODE", "").strip().lower()
 FLOW_COOLDOWN_SEGUNDOS = int(os.getenv("FLOW_COOLDOWN_SEGUNDOS", "1800"))
+EXCEL_PATH = Path(os.getenv("EXCEL_PATH", "solicitudes_los_alamos.xlsx"))
 
 API_URL = f"https://graph.facebook.com/v27.0/{PHONE_NUMBER_ID}/messages"
 
@@ -52,6 +58,132 @@ ultimo_flow_por_telefono: dict[str, float] = {}
 
 # Registro en memoria de solicitudes capturadas (Caso 1 y Caso 2)
 solicitudes_recibidas: list[dict] = []
+
+# Lock para escritura segura en el archivo Excel
+_excel_lock = threading.Lock()
+
+EXCEL_COLUMNAS = [
+    ("ID", 6),
+    ("Fecha recepción", 20),
+    ("Origen", 19),
+    ("Teléfono", 16),
+    ("Nombre", 22),
+    ("Correo", 26),
+    ("Alojamiento", 14),
+    ("Check-in", 13),
+    ("Check-out", 13),
+    ("Noches", 9),
+    ("Fechas (texto)", 34),
+    ("Adultos", 10),
+    ("Niños", 10),
+    ("Personas", 10),
+    ("Notas", 30),
+    ("Estado", 12),
+    ("JSON completo", 45),
+]
+
+
+def _crear_libro_excel(ruta: Path) -> Workbook:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Solicitudes"
+
+    header_fill = PatternFill(start_color="1B4332", end_color="1B4332", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+
+    ws.append([titulo for titulo, _ in EXCEL_COLUMNAS])
+    for col_idx, (_, ancho) in enumerate(EXCEL_COLUMNAS, start=1):
+        celda = ws.cell(row=1, column=col_idx)
+        celda.fill = header_fill
+        celda.font = header_font
+        celda.alignment = Alignment(horizontal="center", vertical="center")
+        col_letra = celda.column_letter
+        ws.column_dimensions[col_letra].width = ancho
+
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{ws.cell(row=1, column=len(EXCEL_COLUMNAS)).column_letter}1"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(ruta)
+    return wb
+
+
+def asegurar_excel(ruta: Path | None = None) -> Path:
+    destino = EXCEL_PATH if ruta is None else ruta
+    with _excel_lock:
+        if not destino.exists():
+            _crear_libro_excel(destino)
+    return destino
+
+
+def _migrar_excel_si_cambian_columnas(wb: Workbook, destino: Path) -> Workbook:
+    """Si un Excel previo tiene encabezados antiguos, migra sus filas al esquema actual."""
+    ws = wb["Solicitudes"] if "Solicitudes" in wb.sheetnames else wb.active
+    titulos_esperados = [titulo for titulo, _ in EXCEL_COLUMNAS]
+    titulos_actuales = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
+    if titulos_actuales == titulos_esperados:
+        return wb
+
+    filas_previas = []
+    for r in range(2, ws.max_row + 1):
+        mapa = {
+            titulos_actuales[c - 1]: ws.cell(r, c).value
+            for c in range(1, len(titulos_actuales) + 1)
+            if titulos_actuales[c - 1] is not None
+        }
+        filas_previas.append([mapa.get(titulo, "") for titulo in titulos_esperados])
+
+    nuevo_wb = _crear_libro_excel(destino)
+    nueva_ws = nuevo_wb["Solicitudes"]
+    for fila in filas_previas:
+        nueva_ws.append(fila)
+    nueva_ws.auto_filter.ref = f"A1:{nueva_ws.cell(row=1, column=len(EXCEL_COLUMNAS)).column_letter}{nueva_ws.max_row}"
+    nuevo_wb.save(destino)
+    return nuevo_wb
+
+
+def guardar_en_excel(solicitud: dict, ruta: Path | None = None) -> int | None:
+    """Agrega una fila con la solicitud al archivo .xlsx y devuelve el ID incremental."""
+    destino = EXCEL_PATH if ruta is None else ruta
+    with _excel_lock:
+        try:
+            if destino.exists():
+                wb = load_workbook(destino)
+                wb = _migrar_excel_si_cambian_columnas(wb, destino)
+                ws = wb["Solicitudes"] if "Solicitudes" in wb.sheetnames else wb.active
+            else:
+                wb = _crear_libro_excel(destino)
+                ws = wb["Solicitudes"]
+
+            nuevo_id = max(ws.max_row, 1)  # fila 1 es encabezado -> primera solicitud = 1
+            fecha_legible = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            fila = [
+                nuevo_id,
+                fecha_legible,
+                solicitud.get("origen") or "",
+                solicitud.get("telefono") or "",
+                solicitud.get("nombre") or "",
+                solicitud.get("correo") or "",
+                solicitud.get("alojamiento") or "",
+                solicitud.get("check_in") or "",
+                solicitud.get("check_out") or "",
+                solicitud.get("noches") if solicitud.get("noches") is not None else "",
+                solicitud.get("fechas") or "",
+                solicitud.get("adultos") if solicitud.get("adultos") is not None else "",
+                solicitud.get("ninos") if solicitud.get("ninos") is not None else "",
+                solicitud.get("personas") if solicitud.get("personas") is not None else "",
+                solicitud.get("notas") or "",
+                "Recibida",
+                json.dumps(solicitud, ensure_ascii=False),
+            ]
+            ws.append(fila)
+            ws.auto_filter.ref = f"A1:{ws.cell(row=1, column=len(EXCEL_COLUMNAS)).column_letter}{ws.max_row}"
+            wb.save(destino)
+            print(f"[EXCEL OK] Solicitud #{nuevo_id} guardada en {destino}")
+            return nuevo_id
+        except Exception as exc:
+            print(f"[EXCEL ERROR] No se pudo guardar en {destino}: {exc}")
+            return None
 
 
 def registrar_mensaje_idempotente(msg_id: str) -> bool:
@@ -242,6 +374,11 @@ def parsear_respuesta_flow(response_json_raw: str | dict, telefono: str, msg_id:
     if not isinstance(raw, dict):
         return None
 
+    nombre_raw = raw.get("nombre")
+    nombre = str(nombre_raw).strip() if nombre_raw not in (None, "") else None
+    correo_raw = raw.get("correo")
+    correo = str(correo_raw).strip() if correo_raw not in (None, "") else None
+
     alojamiento = normalizar_alojamiento(raw.get("alojamiento"))
     check_in = normalizar_fecha_datepicker(raw.get("check_in"))
     check_out = normalizar_fecha_datepicker(raw.get("check_out"))
@@ -266,6 +403,8 @@ def parsear_respuesta_flow(response_json_raw: str | dict, telefono: str, msg_id:
         "origen": "whatsapp_flow",
         "msg_id": msg_id,
         "telefono": telefono,
+        "nombre": nombre,
+        "correo": correo,
         "alojamiento": alojamiento,
         "check_in": check_in,
         "check_out": check_out,
@@ -288,7 +427,7 @@ PATRON_ENCABEZADO_FORM = re.compile(
 )
 
 PATRON_CAMPO_LINEA = re.compile(
-    r"^\s*(?:[•\-\*▪▸]\s*)?(?P<clave>alojamiento|fechas?|check[\s\-_]?in|check[\s\-_]?out|adultos|ni[ñn]os|personas|notas?)\s*:\s*(?P<valor>.+?)\s*$",
+    r"^\s*(?:[•\-\*▪▸]\s*)?(?P<clave>nombre(?:\s+completo)?|correo(?:\s+electr[oó]nico)?|e-?mail|alojamiento|fechas?|check[\s\-_]?in|check[\s\-_]?out|adultos|ni[ñn]os|personas|notas?)\s*:\s*(?P<valor>.+?)\s*$",
     re.IGNORECASE,
 )
 
@@ -296,9 +435,11 @@ PATRON_CAMPO_LINEA = re.compile(
 def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | None:
     """
     Detecta si el mensaje de texto corresponde a un formulario pre-llenado y extrae:
-    alojamiento, fechas, adultos, ninos, personas, notas.
+    nombre, correo, alojamiento, fechas, adultos, ninos, personas, notas.
     Devuelve None si es un mensaje conversacional normal.
     """
+    nombre: str | None = None
+    correo: str | None = None
     alojamiento: str | None = None
     fechas: str | None = None
     check_in: str | None = None
@@ -322,7 +463,11 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
 
         campos_detectados += 1
 
-        if clave == "alojamiento":
+        if clave in {"nombre", "nombre completo"}:
+            nombre = valor
+        elif clave in {"correo", "correo electronico", "email", "e-mail"}:
+            correo = valor
+        elif clave == "alojamiento":
             alojamiento = normalizar_alojamiento(valor)
         elif clave in {"fecha", "fechas"}:
             fechas = valor
@@ -382,6 +527,8 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
         "origen": "texto_estructurado",
         "msg_id": msg_id,
         "telefono": telefono,
+        "nombre": nombre,
+        "correo": correo,
         "alojamiento": alojamiento,
         "fechas": fechas,
         "check_in": check_in,
@@ -397,8 +544,15 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
 
 def formatear_confirmacion(solicitud: dict) -> str:
     """Construye 1 único mensaje consolidado confirmando la recepción de la solicitud."""
-    lineas = ["¡Gracias! Recibimos tu solicitud en *Los Álamos del Huilo*:\n"]
+    saludo = (
+        f"¡Gracias, *{solicitud['nombre']}*! Recibimos tu solicitud en *Los Álamos del Huilo*:\n"
+        if solicitud.get("nombre")
+        else "¡Gracias! Recibimos tu solicitud en *Los Álamos del Huilo*:\n"
+    )
+    lineas = [saludo]
 
+    if solicitud.get("correo"):
+        lineas.append(f"• *Correo:* {solicitud['correo']}")
     if solicitud.get("alojamiento"):
         lineas.append(f"• *Alojamiento:* {solicitud['alojamiento']}")
     if solicitud.get("fechas"):
@@ -428,8 +582,18 @@ def formatear_confirmacion(solicitud: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Endpoints Webhook Meta
+# Endpoints Webhook Meta y descarga de Excel
 # ---------------------------------------------------------------------------
+@app.get("/export/excel")
+async def descargar_excel():
+    ruta = asegurar_excel()
+    return FileResponse(
+        path=ruta,
+        filename=ruta.name,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
 @app.get("/webhook")
 async def verificar_webhook(request: Request):
     params = request.query_params
@@ -480,6 +644,7 @@ async def recibir_mensaje(request: Request):
             solicitud = parsear_respuesta_flow(response_json, telefono=telefono, msg_id=msg_id)
             if solicitud:
                 solicitudes_recibidas.append(solicitud)
+                guardar_en_excel(solicitud)
                 print(f"[SOLICITUD FLOW] {json.dumps(solicitud, ensure_ascii=False)}")
                 await enviar_texto(telefono, formatear_confirmacion(solicitud))
             return {"status": "ok"}
@@ -503,6 +668,7 @@ async def recibir_mensaje(request: Request):
     solicitud_texto = parsear_formulario_texto(texto, telefono=telefono, msg_id=msg_id)
     if solicitud_texto:
         solicitudes_recibidas.append(solicitud_texto)
+        guardar_en_excel(solicitud_texto)
         print(f"[SOLICITUD TEXTO] {json.dumps(solicitud_texto, ensure_ascii=False)}")
         await enviar_texto(telefono, formatear_confirmacion(solicitud_texto))
         return {"status": "ok"}

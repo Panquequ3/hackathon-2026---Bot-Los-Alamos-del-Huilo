@@ -18,6 +18,21 @@
             "text": "Completa estos datos y nuestra encargada te responderá con disponibilidad y tarifa."
           },
           {
+            "type": "TextInput",
+            "name": "nombre",
+            "label": "Nombre completo",
+            "input-type": "text",
+            "required": true
+          },
+          {
+            "type": "TextInput",
+            "name": "correo",
+            "label": "Correo electrónico",
+            "input-type": "email",
+            "helper-text": "Opcional, para enviarte respaldo",
+            "required": false
+          },
+          {
             "type": "RadioButtonsGroup",
             "name": "alojamiento",
             "label": "Tipo de alojamiento",
@@ -131,6 +146,8 @@
             "on-click-action": {
               "name": "complete",
               "payload": {
+                "nombre": "${form.nombre}",
+                "correo": "${form.correo}",
                 "alojamiento": "${form.alojamiento}",
                 "check_in": "${form.check_in}",
                 "check_out": "${form.check_out}",
