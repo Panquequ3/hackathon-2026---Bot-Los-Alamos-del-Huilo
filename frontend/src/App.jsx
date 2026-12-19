@@ -77,7 +77,7 @@ function Contacto({ tipo, elegir }) {
       <a className="cta" href="https://sietelagos.cl/localidades-y-atractivos/neltume/">Explorar la zona ↗</a>
     </section>
     <section id="contacto"><Reserva tipo={tipo} elegir={elegir} /></section>
-    <footer><h2>contacto y reservas</h2>
+    <footer><h2>nuestros contactos</h2>
       <p>Cuéntanos cuándo vienes, cuántos son y dónde les gustaría alojarse.</p>
       {data.telefonos.map(t => <a key={t} className="cta" href={'tel:' + t.replaceAll(' ', '')}>{t}</a>)}
       <p><a href={'mailto:' + data.correo}>{data.correo}</a></p>
