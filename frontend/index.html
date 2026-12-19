@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Los Álamos del Huilo</title>
   <script async id="gsap" src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-  <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { document.documentElement.classList.add("entering"); setTimeout(() => document.documentElement.classList.remove("entering"), 1800) }</script>
+  <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !new URLSearchParams(location.search).has("t")) { document.documentElement.classList.add("entering"); setTimeout(() => document.documentElement.classList.remove("entering"), 1800) }</script>
 </head>
 <body style="margin:0">
   <div id="root"></div>

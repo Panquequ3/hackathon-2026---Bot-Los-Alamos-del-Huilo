@@ -28,6 +28,7 @@ export function animarPagina() {
     updateHint()
     window.addEventListener('scroll', updateHint, { passive: true })
   }
+  const vieneDesdeWhatsApp = new URLSearchParams(location.search).has('t')
   const pause = 0.8
   let timer, intro, postAnimation
   function start() {
@@ -36,7 +37,7 @@ export function animarPagina() {
     script?.removeEventListener('error', start)
     const pending = root.classList.contains('entering')
     root.classList.remove('entering')
-    if (!pending || reduced() || !lines.length || location.hash || scrollY > 30) return enableHint()
+    if (!pending || reduced() || !lines.length || location.hash || vieneDesdeWhatsApp || scrollY > 30) return enableHint()
     if (window.gsap) {
       intro = window.gsap.timeline()
       intro.fromTo(lines, { opacity: 0, y: 16 }, {
@@ -62,7 +63,7 @@ export function animarPagina() {
       else enableHint()
     }
   }
-  if (window.gsap || !lines.length || reduced() || location.hash) start()
+  if (window.gsap || !lines.length || reduced() || location.hash || vieneDesdeWhatsApp) start()
   else {
     timer = setTimeout(start, 450)
     script?.addEventListener('load', start)

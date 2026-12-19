@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -84,8 +84,13 @@ class ReservaDirectaRequest(BaseModel):
 
 
 def _construir_url_formulario_con_token(request: Request, token: str) -> str:
-    """Resuelve la URL pública del formulario y agrega `?t=<token>` preservando `#fragment`."""
-    base_url = config.PUBLIC_FORM_URL
+    """Resuelve la URL pública del formulario y agrega `?t=<token>` sin `#fragment`.
+
+    Meta WhatsApp Cloud API rechaza URLs con fragmentos `#...` en botones
+    interactivos `cta_url`. El frontend (`Reserva.jsx`) detecta `?t=<token>`
+    y hace scroll automático directo a `#contacto`.
+    """
+    base_url = (config.PUBLIC_FORM_URL or config.DEFAULT_PUBLIC_FORM_URL).strip()
     if not base_url:
         proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
         host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
@@ -98,7 +103,8 @@ def _construir_url_formulario_con_token(request: Request, token: str) -> str:
     partes = urlsplit(base_url)
     query_items = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "t"]
     query_items.append(("t", token))
-    return urlunsplit((partes.scheme, partes.netloc, partes.path, urlencode(query_items), partes.fragment))
+    path = partes.path or "/"
+    return urlunsplit((partes.scheme, partes.netloc, path, urlencode(query_items), ""))
 
 
 app = FastAPI(
@@ -323,6 +329,7 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
     # CAMINO B (por defecto): botón interactivo cta_url con token de sesión de 24h (sin error 139000)
     token = state.crear_token_sesion(telefono)
     url_formulario = _construir_url_formulario_con_token(request, token)
+    print(f"[CTA_URL] de={telefono} url={url_formulario}")
     if await whatsapp.enviar_cta_url_formulario(telefono, url_formulario):
         state.registrar_flow_enviado(telefono)
     return {"status": "ok"}
@@ -332,14 +339,21 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
     "/formulario",
     tags=["Frontend"],
     summary="Formulario web de consulta (soporta Camino B `?t=` y Camino A `wa.me`)",
-    description="Sirve el formulario standalone `frontend/formulario_reserva.html`.",
+    description="Sirve el formulario standalone `frontend/formulario_reserva.html` o redirige al frontend en Render.",
 )
-async def ver_formulario() -> Response:
-    """Devuelve el formulario de reserva HTML si existe."""
+async def ver_formulario(request: Request) -> Response:
+    """Devuelve el formulario de reserva HTML si existe; si no, redirige al frontend público."""
     archivo = FRONTEND_DIR / "formulario_reserva.html"
     if archivo.exists():
         return FileResponse(archivo)
-    return Response(status_code=404)
+    token = request.query_params.get("t", "").strip()
+    destino_base = (config.PUBLIC_FORM_URL or config.DEFAULT_PUBLIC_FORM_URL).strip()
+    partes = urlsplit(destino_base)
+    query_items = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "t"]
+    if token:
+        query_items.append(("t", token))
+    destino = urlunsplit((partes.scheme, partes.netloc, partes.path or "/", urlencode(query_items), partes.fragment or "contacto"))
+    return RedirectResponse(url=destino, status_code=302)
 
 
 @app.get("/", include_in_schema=False)

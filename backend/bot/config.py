@@ -21,12 +21,10 @@ PHONE_NUMBER_ID: str = os.getenv("PHONE_NUMBER_ID", "")
 # Modo de respuesta ante saludo inicial: "cta_url" (Camino B, sin error 139000) o "flow"
 BOT_TRIGGER_MODE: str = os.getenv("BOT_TRIGGER_MODE", "cta_url").strip().lower() or "cta_url"
 
-# URL pública del formulario web para el botón cta_url (ej. https://tu-app.onrender.com/formulario)
-# Si se deja vacía en Render, se deriva automáticamente desde RENDER_EXTERNAL_URL.
-_RENDER_EXTERNAL_URL: str = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
-PUBLIC_FORM_URL: str = os.getenv("PUBLIC_FORM_URL", "").strip() or (
-    f"{_RENDER_EXTERNAL_URL}/formulario" if _RENDER_EXTERNAL_URL else ""
-)
+# URL pública del formulario web para el botón cta_url (sin #fragment para Meta Cloud API).
+# Por defecto apunta al frontend en Render; el frontend hace scroll automático a #contacto al detectar ?t=.
+DEFAULT_PUBLIC_FORM_URL: str = "https://web-los-alamos.onrender.com/"
+PUBLIC_FORM_URL: str = os.getenv("PUBLIC_FORM_URL", "").strip() or DEFAULT_PUBLIC_FORM_URL
 SESSION_TOKEN_TTL_SEGUNDOS: int = int(os.getenv("SESSION_TOKEN_TTL_SEGUNDOS", "86400"))
 
 # Variables de WhatsApp Flow (conservadas por compatibilidad si luego verifican la cuenta)

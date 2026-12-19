@@ -44,6 +44,21 @@ export function consulta({ tipo, entrada, salida, adultos, menores, nombre, corr
   return enlaceReserva({ tipo, entrada, salida, personas: adultos + menores, notas: detalles })
 }
 
+export const DEFAULT_API_BASE_URL = 'https://hackathon-2026-los-alamos-del-huilo.onrender.com'
+
+export function resolverApiBaseUrl(envApiUrl = '') {
+  const configurada = String(envApiUrl || '').trim()
+  if (configurada) return configurada.replace(/\/$/, '')
+  if (
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    window.location.port === '8000'
+  ) {
+    return ''
+  }
+  return DEFAULT_API_BASE_URL
+}
+
 export async function enviarReservaDirecta({
   sessionToken,
   tipo,
@@ -54,7 +69,7 @@ export async function enviarReservaDirecta({
   nombre,
   correo = '',
   notas = '',
-  apiBaseUrl = ''
+  apiBaseUrl = DEFAULT_API_BASE_URL
 }) {
   if (!nombre.trim()) throw new Error('Escribe tu nombre completo.')
   const total = noches(entrada, salida)
@@ -64,7 +79,7 @@ export async function enviarReservaDirecta({
   if (!Number.isInteger(adultos) || adultos < 1 || !Number.isInteger(menores) || menores < 0) {
     throw new Error('Revisa la cantidad de huéspedes.')
   }
-  const base = apiBaseUrl.replace(/\/$/, '')
+  const base = String(apiBaseUrl || '').trim().replace(/\/$/, '')
   const resp = await fetch(`${base}/api/reserva`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

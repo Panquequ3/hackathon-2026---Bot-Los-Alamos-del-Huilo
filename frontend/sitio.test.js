@@ -56,7 +56,7 @@ test('Precios de temporada baja y alta en el resumen y las fichas', () => {
   }
 })
 
-import { enlaceReserva, noches, consulta } from './src/reserva.js'
+import { enlaceReserva, noches, consulta, resolverApiBaseUrl, DEFAULT_API_BASE_URL } from './src/reserva.js'
 test('Formato del bot y destino de la solicitud', () => {
   const year = Math.max(2027, new Date().getFullYear() + 1)
   const url = new URL(enlaceReserva({ entrada: year+'-01-15', salida: year+'-01-18', personas: 6, notas: 'con mascota' }))
@@ -121,4 +121,10 @@ test('Tu descanso comienza aquí navega dentro del inicio', () => {
   for (const id of Object.keys(data.alojamientos)) {
     assert.ok(opciones.includes('href="#' + id + '"'))
   }
+})
+
+test('Camino B apunta al backend de Render por defecto y respeta VITE_API_URL', () => {
+  assert.equal(DEFAULT_API_BASE_URL, 'https://hackathon-2026-los-alamos-del-huilo.onrender.com')
+  assert.equal(resolverApiBaseUrl(''), DEFAULT_API_BASE_URL)
+  assert.equal(resolverApiBaseUrl('https://mi-backend.onrender.com/'), 'https://mi-backend.onrender.com')
 })

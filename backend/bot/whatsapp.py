@@ -83,6 +83,7 @@ def construir_payload_flow(telefono: str) -> dict:
 
     return {
         "messaging_product": "whatsapp",
+        "recipient_type": "individual",
         "to": telefono,
         "type": "interactive",
         "interactive": {
@@ -136,6 +137,7 @@ def construir_payload_cta_url(telefono: str, url_formulario: str) -> dict:
     """
     return {
         "messaging_product": "whatsapp",
+        "recipient_type": "individual",
         "to": telefono,
         "type": "interactive",
         "interactive": {

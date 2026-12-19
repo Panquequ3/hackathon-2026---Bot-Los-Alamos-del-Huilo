@@ -145,7 +145,7 @@ async def ejecutar_pruebas_webhook_y_camino_b() -> None:
     whatsapp.enviar_a_meta = fake_enviar_a_meta
     sheets_store.guardar_en_sheets = fake_guardar_en_sheets
     config.BOT_TRIGGER_MODE = "cta_url"
-    config.PUBLIC_FORM_URL = "https://losalamosdelhuilo.vercel.app/#contacto"
+    config.PUBLIC_FORM_URL = "https://web-los-alamos.onrender.com/#contacto"
     config.WHATSAPP_FLOW_ID = "1221925943827160"
     config.WHATSAPP_FLOW_MODE = "draft"
     config.FLOW_COOLDOWN_SEGUNDOS = 1800
@@ -153,10 +153,21 @@ async def ejecutar_pruebas_webhook_y_camino_b() -> None:
     try:
         transport = httpx.ASGITransport(app=main.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-            # 1. GET /health, GET /, GET /formulario, GET /docs y CORS
-            r_health = await c.get("/health", headers={"Origin": "https://losalamosdelhuilo.vercel.app"})
+            # 1. GET /health, OPTIONS CORS /api/reserva, GET /, GET /formulario, GET /docs
+            r_health = await c.get("/health", headers={"Origin": "https://web-los-alamos.onrender.com"})
             assert r_health.status_code == 200 and r_health.json()["trigger_mode"] == "cta_url"
             assert r_health.headers.get("access-control-allow-origin") == "*"
+
+            r_preflight = await c.options(
+                "/api/reserva",
+                headers={
+                    "Origin": "https://web-los-alamos.onrender.com",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "content-type",
+                },
+            )
+            assert r_preflight.status_code == 200
+            assert r_preflight.headers.get("access-control-allow-origin") == "*"
 
             r_root = await c.get("/")
             assert r_root.status_code == 200 and "Los Álamos del Huilo" in r_root.text
@@ -188,7 +199,7 @@ async def ejecutar_pruebas_webhook_y_camino_b() -> None:
             r = await c.post("/webhook", json=_make_webhook({"id": "m_aud", "from": "56911111111", "type": "audio"}))
             assert r.status_code == 200 and len(sent_wa) == 0
 
-            # 4. CAMINO B Paso 1: saludo normal -> botón cta_url con ?t=tk_... y #contacto preservado
+            # 4. CAMINO B Paso 1: saludo normal -> botón cta_url a web-los-alamos.onrender.com/?t=tk_... SIN #fragment
             r = await c.post(
                 "/webhook",
                 json=_make_webhook({"id": "m1", "from": "56911111111", "type": "text", "text": {"body": "Hola, tienen cabañas?"}}),
@@ -199,7 +210,10 @@ async def ejecutar_pruebas_webhook_y_camino_b() -> None:
             cta_params = cta_msg["interactive"]["action"]["parameters"]
             assert cta_params["display_text"] == "Abrir formulario"
             parsed_cta_url = urlsplit(cta_params["url"])
-            assert parsed_cta_url.fragment == "contacto"
+            assert parsed_cta_url.scheme == "https"
+            assert parsed_cta_url.netloc == "web-los-alamos.onrender.com"
+            assert parsed_cta_url.path == "/"
+            assert parsed_cta_url.fragment == ""
             token = parse_qs(parsed_cta_url.query)["t"][0]
             assert token.startswith("tk_")
 
