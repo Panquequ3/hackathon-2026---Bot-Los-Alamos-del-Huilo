@@ -251,7 +251,30 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
             else:
                 personas = valor
         elif clave in {"nota", "notas"}:
-            notas = valor
+            # Soporta formato combinado del frontend React:
+            # "con mascota | Nombre: José Pérez | Correo: a@b.cl | Adultos: 4 | Niños: 2"
+            partes_libres: list[str] = []
+            for segmento in [seg.strip() for seg in valor.split("|") if seg.strip()]:
+                m_seg = re.match(
+                    r"^(nombre(?:\s+completo)?|correo(?:\s+electr[oó]nico)?|e-?mail|adultos|ni[ñn]os)\s*:\s*(.+)$",
+                    segmento,
+                    re.IGNORECASE,
+                )
+                if m_seg:
+                    sub_clave = normalizar_texto_simple(m_seg.group(1))
+                    sub_val = m_seg.group(2).strip()
+                    if sub_clave in {"nombre", "nombre completo"} and not nombre:
+                        nombre = sub_val
+                    elif sub_clave in {"correo", "correo electronico", "email", "e-mail"} and not correo:
+                        correo = sub_val
+                    elif sub_clave == "adultos" and adultos is None:
+                        adultos = sub_val
+                    elif sub_clave == "ninos" and ninos is None:
+                        ninos = sub_val
+                else:
+                    if normalizar_texto_simple(segmento) != "sin notas":
+                        partes_libres.append(segmento)
+            notas = " | ".join(partes_libres) if partes_libres else None
 
     tiene_encabezado = bool(PATRON_ENCABEZADO_FORM.search(texto))
     if campos_detectados < 2 and not (tiene_encabezado and campos_detectados >= 1):
@@ -281,6 +304,59 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
         "ninos": ninos,
         "personas": personas,
         "notas": notas,
+        "recibido_en": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def construir_solicitud_web(
+    *,
+    telefono: str,
+    session_token: str,
+    nombre: str,
+    alojamiento: str,
+    check_in: str,
+    check_out: str,
+    adultos: int | str,
+    ninos: int | str = 0,
+    correo: str | None = None,
+    notas: str | None = None,
+) -> dict:
+    """Construye el diccionario normalizado para una reserva recibida vía `POST /api/reserva` (Camino B)."""
+    aloj_norm = normalizar_alojamiento(alojamiento) or alojamiento.strip()
+    check_in_norm = normalizar_fecha_datepicker(check_in)
+    check_out_norm = normalizar_fecha_datepicker(check_out)
+    noches = calcular_noches(check_in_norm, check_out_norm)
+
+    fechas = None
+    if check_in_norm and check_out_norm:
+        fechas = f"{check_in_norm} al {check_out_norm}" + (
+            f" ({noches} {'noche' if noches == 1 else 'noches'})" if noches else ""
+        )
+
+    adultos_str = str(adultos).strip()
+    ninos_str = str(ninos).strip()
+    personas: int | None = None
+    if adultos_str.isdigit() and ninos_str.isdigit():
+        personas = int(adultos_str) + int(ninos_str)
+
+    correo_limpio = correo.strip() if correo and correo.strip() else None
+    notas_limpias = notas.strip() if notas and notas.strip() else None
+
+    return {
+        "origen": "cta_url_web",
+        "msg_id": session_token,
+        "telefono": telefono,
+        "nombre": nombre.strip(),
+        "correo": correo_limpio,
+        "alojamiento": aloj_norm,
+        "check_in": check_in_norm,
+        "check_out": check_out_norm,
+        "noches": noches,
+        "fechas": fechas,
+        "adultos": adultos_str,
+        "ninos": ninos_str,
+        "personas": personas,
+        "notas": notas_limpias,
         "recibido_en": datetime.now(timezone.utc).isoformat(),
     }
 

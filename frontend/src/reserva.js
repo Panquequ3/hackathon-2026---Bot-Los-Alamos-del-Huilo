@@ -43,3 +43,48 @@ export function consulta({ tipo, entrada, salida, adultos, menores, nombre, corr
   ].filter(Boolean).join(' | ')
   return enlaceReserva({ tipo, entrada, salida, personas: adultos + menores, notas: detalles })
 }
+
+export async function enviarReservaDirecta({
+  sessionToken,
+  tipo,
+  entrada,
+  salida,
+  adultos,
+  menores,
+  nombre,
+  correo = '',
+  notas = '',
+  apiBaseUrl = ''
+}) {
+  if (!nombre.trim()) throw new Error('Escribe tu nombre completo.')
+  const total = noches(entrada, salida)
+  if (!Object.hasOwn(tipos, tipo) || !total || entrada < hoy()) {
+    throw new RangeError('Revisa las fechas seleccionadas.')
+  }
+  if (!Number.isInteger(adultos) || adultos < 1 || !Number.isInteger(menores) || menores < 0) {
+    throw new Error('Revisa la cantidad de huéspedes.')
+  }
+  const base = apiBaseUrl.replace(/\/$/, '')
+  const resp = await fetch(`${base}/api/reserva`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      session_token: sessionToken,
+      nombre: nombre.trim(),
+      correo: correo.trim() || null,
+      alojamiento: tipos[tipo].nombre,
+      check_in: entrada,
+      check_out: salida,
+      adultos,
+      ninos: menores,
+      notas: notas.trim() || null
+    })
+  })
+  const data = await resp.json().catch(() => ({}))
+  if (!resp.ok) {
+    const err = new Error(data.detail || 'No se pudo enviar la solicitud al servidor.')
+    err.status = resp.status
+    throw err
+  }
+  return data
+}

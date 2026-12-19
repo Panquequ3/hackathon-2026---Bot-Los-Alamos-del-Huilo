@@ -122,3 +122,56 @@ async def enviar_flow_cotizacion(telefono: str) -> bool:
         return False
 
     return await enviar_a_meta(construir_payload_flow(telefono))
+
+
+def construir_payload_cta_url(telefono: str, url_formulario: str) -> dict:
+    """Construye el mensaje interactivo `cta_url` (Camino B, libre de error 139000).
+
+    Args:
+        telefono: Número destino en formato internacional sin `+`.
+        url_formulario: URL HTTPS completa al formulario web (con `?t=tk_...`).
+
+    Returns:
+        Diccionario listo para enviar a Meta Graph API `/messages`.
+    """
+    return {
+        "messaging_product": "whatsapp",
+        "to": telefono,
+        "type": "interactive",
+        "interactive": {
+            "type": "cta_url",
+            "body": {
+                "text": (
+                    "¡Hola! Gracias por escribirnos a Los Álamos del Huilo 🌲. "
+                    "Para cotizar o reservar, completa tus datos en este formulario:"
+                ),
+            },
+            "footer": {
+                "text": "Reserva directa · Sin comisiones",
+            },
+            "action": {
+                "name": "cta_url",
+                "parameters": {
+                    "display_text": "Abrir formulario",
+                    "url": url_formulario,
+                },
+            },
+        },
+    }
+
+
+async def enviar_cta_url_formulario(telefono: str, url_formulario: str) -> bool:
+    """Envía 1 solo mensaje interactivo `cta_url` apuntando al formulario con token.
+
+    Args:
+        telefono: Número destino en formato internacional sin `+`.
+        url_formulario: URL HTTPS pública al formulario con `?t=tk_...`.
+
+    Returns:
+        `True` si Meta aceptó el mensaje.
+    """
+    if not url_formulario or not url_formulario.startswith(("http://", "https://")):
+        print("[CONFIG ERROR] PUBLIC_FORM_URL no está configurada con una URL válida.")
+        return False
+
+    return await enviar_a_meta(construir_payload_cta_url(telefono, url_formulario))

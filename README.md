@@ -53,14 +53,19 @@ Recibe eventos de WhatsApp Cloud API y responde siempre `200 {"status": "ok"}` r
 
 Flujo interno de enrutamiento:
 1. **Idempotencia:** ignora reintentos duplicados de Meta usando `msg["id"]`.
-2. **Caso 1B (`type == "interactive"` y `interactive.type == "nfm_reply"`):** parsea `response_json` del WhatsApp Flow (fechas en `YYYY-MM-DD` o timestamp ms/s), valida disponibilidad en Google Sheets y responde **1 solo mensaje** consolidado.
-3. **Caso 2 (texto estructurado pre-llenado):** detecta formularios enviados como texto **antes** de disparar el Flow (`Nombre`, `Correo`, `Alojamiento`, `Fechas`, `Adultos / Niños` o `Personas`, `Notas`), valida disponibilidad en Google Sheets y responde **1 solo mensaje**.
-4. **Caso 1A (texto conversacional normal):** evalúa cooldown (`FLOW_COOLDOWN_SEGUNDOS`, con bypass para `"cotizar"`, `"reservar"` o `"menú"`) y envía **1 solo mensaje** interactivo de WhatsApp Flow (`flow_message_version: "3"`, CTA `"Cotizar estadía"`, pantalla `"COTIZACION"`).
+2. **Flow `nfm_reply` (si está activo):** parsea `response_json` del WhatsApp Flow, valida disponibilidad en Google Sheets y responde **1 solo mensaje**.
+3. **Caso 2 / Camino A (texto estructurado `wa.me`):** detecta formularios enviados como texto **antes** de enviar el botón CTA (soporta tanto campos por línea como el formato con `|` de `frontend/src/reserva.js`), valida disponibilidad en Google Sheets y responde **1 solo mensaje**.
+4. **Camino B (`BOT_TRIGGER_MODE=cta_url`, por defecto — sin error `139000`):** ante texto conversacional normal evalúa cooldown (`FLOW_COOLDOWN_SEGUNDOS`, bypass para `"cotizar"`, `"reservar"`, `"menú"`), genera un token temporal `tk_...` (24h) asociado al teléfono y envía **1 mensaje interactivo `cta_url`** con el botón `Abrir formulario` apuntando a `PUBLIC_FORM_URL?t=tk_...`.
 
-### 4. `GET /` y `GET /formulario` — Frontend integrado
-- `GET /`: sirve `frontend/index.html` apenas agreguen la nueva landing page; mientras tanto muestra `frontend/formulario_reserva.html`.
-- `GET /formulario`: sirve siempre el formulario web standalone (`frontend/formulario_reserva.html`).
-- Cualquier archivo estático en `frontend/` (CSS, JS, imágenes en `frontend/assets/`) queda accesible automáticamente en Render.
+### 4. `POST /api/reserva` — Recepción directa del formulario web (Camino B)
+Recibe `{ session_token, nombre, correo, alojamiento, check_in, check_out, adultos, ninos, notas }` desde `frontend/formulario_reserva.html` o `frontend/src/components/Reserva.jsx`:
+- Valida el `session_token` (24h, uso único; devuelve `404` si expiró o `409` si ya fue usado) y recupera el teléfono del cliente sin pedirlo en el formulario.
+- Guarda y valida disponibilidad contra Google Sheets (`Alojamientos` + `Solicitudes`).
+- Envía **1 burbuja** de confirmación automática por WhatsApp dentro de la ventana gratuita de 24h ($0 en plantillas).
+
+### 5. `GET /` y `GET /formulario` — Frontend integrado
+- `GET /`: sirve el build de producción `frontend/dist/index.html` si existe; mientras tanto muestra `frontend/formulario_reserva.html`.
+- `GET /formulario`: sirve siempre el formulario standalone (`frontend/formulario_reserva.html`), listo para Camino B (`?t=tk_...`) y Camino A (sin `?t=`).
 
 ---
 
@@ -78,6 +83,8 @@ Centraliza la carga de `.env` y constantes del proyecto:
 | `enviar_texto` | `async (telefono: str, texto: str) -> bool` | Envía **1 burbuja** de texto Markdown al cliente. |
 | `construir_payload_flow` | `(telefono: str) -> dict` | Arma el payload `interactive` tipo `flow` v3 apuntando a `"COTIZACION"`. Incluye `"mode": "draft"` solo si `WHATSAPP_FLOW_MODE=draft`. |
 | `enviar_flow_cotizacion` | `async (telefono: str) -> bool` | Verifica que `WHATSAPP_FLOW_ID` esté configurado y envía el Flow mediante `enviar_a_meta`. |
+| `construir_payload_cta_url` | `(telefono: str, url_formulario: str) -> dict` | Arma el payload `interactive` tipo `cta_url` (**Camino B**, libre de error `139000`) con el botón `Abrir formulario`. |
+| `enviar_cta_url_formulario` | `async (telefono: str, url_formulario: str) -> bool` | Valida la URL y envía el botón interactivo `cta_url` mediante `enviar_a_meta`. |
 
 ### `backend/bot/parsers.py` (Funciones puras de parseo y formato)
 | Función | Firma | Descripción |

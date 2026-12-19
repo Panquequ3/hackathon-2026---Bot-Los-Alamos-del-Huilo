@@ -13,6 +13,12 @@ services:
         sync: false
       - key: PHONE_NUMBER_ID
         sync: false
+      - key: BOT_TRIGGER_MODE
+        value: cta_url
+      - key: PUBLIC_FORM_URL
+        sync: false
+      - key: SESSION_TOKEN_TTL_SEGUNDOS
+        value: "86400"
       - key: WHATSAPP_FLOW_ID
         sync: false
       - key: WHATSAPP_FLOW_MODE

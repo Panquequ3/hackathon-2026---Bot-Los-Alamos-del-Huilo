@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { consulta, hoy, noches, siguiente, tipos } from '../reserva'
+import { consulta, enviarReservaDirecta, hoy, noches, siguiente, tipos } from '../reserva'
 import './Reserva.css'
 
 function Contador({ label, valor, cambiar, min, max }) {
@@ -20,17 +20,53 @@ export default function Reserva({ tipo, elegir }) {
   const [menores, setMenores] = useState(0)
   const [aviso, setAviso] = useState('')
   const [today, setToday] = useState('')
-  useEffect(() => { setToday(hoy()) }, [])
+  const [sessionToken, setSessionToken] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  useEffect(() => {
+    setToday(hoy())
+    const token = new URLSearchParams(window.location.search).get('t')?.trim() || ''
+    if (token) {
+      setSessionToken(token)
+      document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [])
   useEffect(() => { setAviso('') }, [tipo, adultos, menores])
   const total = noches(entrada, salida)
   const max = tipos[tipo].max
   const exceso = adultos + menores > max
 
-  function abrir(event) {
+  async function abrir(event) {
     event.preventDefault()
     const datos = Object.fromEntries(new FormData(event.currentTarget))
+    const payload = { ...datos, entrada, salida, tipo, adultos, menores }
+
+    // Camino B: viene desde botón cta_url de WhatsApp con ?t=tk_... -> POST /api/reserva
+    if (sessionToken) {
+      setEnviando(true)
+      try {
+        const apiBaseUrl = import.meta.env.VITE_API_URL || ''
+        const res = await enviarReservaDirecta({ ...payload, sessionToken, apiBaseUrl })
+        setSessionToken('')
+        if (res.disponible === false) {
+          setAviso(`Revisamos disponibilidad (#${res.solicitud_id ?? ''}): ${res.motivo || 'Sin cupo en esas fechas'}. Te enviamos los detalles a tu WhatsApp.`)
+        } else {
+          setAviso(`¡Listo! Solicitud #${res.solicitud_id ?? ''} enviada. Ya te mandamos la confirmación automática a tu WhatsApp.`)
+        }
+        return
+      } catch (error) {
+        if (error.status === 409) {
+          setAviso(error.message)
+          return
+        }
+        // Si el token venció o no hubo conexión con el backend, cae a Camino A (wa.me)
+      } finally {
+        setEnviando(false)
+      }
+    }
+
+    // Camino A: visita directa desde la web (Google/Instagram) -> wa.me pre-llenado
     try {
-      const url = consulta({ ...datos, entrada, salida, tipo, adultos, menores })
+      const url = consulta(payload)
       window.open(url, '_blank', 'noopener,noreferrer')
       setAviso('Pulsa Enviar en WhatsApp y espera la respuesta de la encargada. Si el chat no se abrió, permite las ventanas emergentes.')
     } catch (error) {
@@ -77,14 +113,14 @@ export default function Reserva({ tipo, elegir }) {
       <label className="ancho"><span className="campo">Notas adicionales <small>(opcional)</small></span>
         <textarea name="notas" maxLength={400} rows={3} placeholder="Ej: viajo con mascota, necesito electricidad o tinaja..." />
       </label>
-      <button className="enviar ancho" type="submit" disabled={exceso}>
+      <button className="enviar ancho" type="submit" disabled={exceso || enviando}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <path d="M3.5 17.2a10 10 0 1 1 3.4 3.4L2 22Z" />
           <path fill="currentColor" stroke="none" d="M8 6.5c-4 2.6 2.7 11.4 7.5 10.8 1.4-.2 2.3-1.8 2-2.6l-3-1.5-1.4 1.4a9 9 0 0 1-3.9-4L10.5 9 9.3 6.5Z" />
         </svg>
-        Consultar por WhatsApp
+        {enviando ? 'Enviando...' : (sessionToken ? 'Enviar solicitud' : 'Consultar por WhatsApp')}
       </button>
-      <p className="ancho" role="status">{aviso || 'Se abrirá WhatsApp con tu consulta lista para enviar en 1 clic.'}</p>
+      <p className="ancho" role="status">{aviso || (sessionToken ? 'Recibirás la confirmación automática directo en tu chat de WhatsApp.' : 'Se abrirá WhatsApp con tu consulta lista para enviar en 1 clic.')}</p>
     </div>
   </form>
 }

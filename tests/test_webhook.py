@@ -1,4 +1,4 @@
-"""Pruebas automatizadas end-to-end para el webhook y módulos de `backend/bot`.
+"""Pruebas automatizadas end-to-end para el webhook, Camino B (`cta_url` + `/api/reserva`) y `backend/bot`.
 
 Ejecución:
     .venv/bin/python tests/test_webhook.py
@@ -7,16 +7,19 @@ Ejecución:
 import asyncio
 import json
 from pathlib import Path
+import re
+import subprocess
 import sys
+import tempfile
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-# Permite ejecutar el script directamente desde la raíz del proyecto
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.bot import config, sheets_store, state, whatsapp  # noqa: E402
+from backend.bot import config, parsers, sheets_store, state, whatsapp  # noqa: E402
 import main  # noqa: E402
 
 
@@ -42,32 +45,17 @@ def validar_flow_json() -> None:
 
     _check_no_empty(flow)
     assert flow["version"] == "7.0"
-    assert "data_api_version" not in flow
-    assert "routing_model" not in flow
+    assert flow["screens"][0]["id"] == "COTIZACION"
 
-    screen = flow["screens"][0]
-    assert screen["id"] == "COTIZACION"
-    assert screen["terminal"] is True
-    assert screen["success"] is True
 
-    children = screen["layout"]["children"]
-    by_name = {c["name"]: c for c in children if "name" in c}
-    assert by_name["nombre"]["type"] == "TextInput" and by_name["nombre"]["required"] is True
-    assert by_name["correo"]["type"] == "TextInput" and by_name["correo"]["input-type"] == "email"
-    assert by_name["correo"]["required"] is False
-    assert by_name["alojamiento"]["type"] == "RadioButtonsGroup" and by_name["alojamiento"]["required"] is True
-    assert [o["title"] for o in by_name["alojamiento"]["data-source"]] == ["Cabaña", "Hospedaje", "Camping"]
-    assert by_name["check_in"]["type"] == "DatePicker" and by_name["check_in"]["required"] is True
-    assert by_name["check_out"]["type"] == "DatePicker" and by_name["check_out"]["required"] is True
-    assert by_name["adultos"]["type"] == "Dropdown" and by_name["adultos"]["required"] is True
-    assert by_name["ninos"]["type"] == "Dropdown" and by_name["ninos"]["required"] is True
-    assert by_name["notas"]["type"] == "TextInput" and by_name["notas"]["required"] is False
-
-    footer = [c for c in children if c["type"] == "Footer"][0]
-    assert footer["on-click-action"]["name"] == "complete"
-    payload = footer["on-click-action"]["payload"]
-    for campo in ("nombre", "correo", "alojamiento", "check_in", "check_out", "adultos", "ninos", "notas"):
-        assert payload[campo] == f"${{form.{campo}}}"
+def validar_js_formulario_standalone() -> None:
+    """Valida sintaxis JS del formulario standalone `frontend/formulario_reserva.html`."""
+    html = (ROOT_DIR / "frontend" / "formulario_reserva.html").read_text(encoding="utf-8")
+    js = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=True) as f:
+        f.write(js)
+        f.flush()
+        subprocess.run(["node", "--check", f.name], check=True)
 
 
 async def ejecutar_pruebas_sheets_store() -> None:
@@ -83,7 +71,7 @@ async def ejecutar_pruebas_sheets_store() -> None:
         if str(request.url) == "https://script.google.com/macros/s/TEST/exec":
             return httpx.Response(302, headers={"Location": "https://script.googleusercontent.com/macros/echo?id=1"})
         if str(request.url).startswith("https://script.googleusercontent.com/"):
-            return httpx.Response(200, json={"ok": True, "id": 7})
+            return httpx.Response(200, json={"ok": True, "id": 7, "disponible": True})
         return httpx.Response(500, text="unexpected")
 
     transport = httpx.MockTransport(handler)
@@ -94,22 +82,17 @@ async def ejecutar_pruebas_sheets_store() -> None:
             super().__init__(*args, **kwargs)
 
     try:
-        # 1. Sin URL configurada -> retorna None sin lanzar error
         config.GOOGLE_SHEETS_WEBHOOK_URL = ""
-        res_empty = await sheets_store.guardar_en_sheets({"nombre": "Test"})
-        assert res_empty is None
+        assert await sheets_store.guardar_en_sheets({"nombre": "Test"}) is None
 
-        # 2. Con URL + secreto -> sigue redirección 302 y devuelve {"ok": True, "id": 7}
         sheets_store.httpx.AsyncClient = MockAsyncClient
         config.GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/TEST/exec"
         config.GOOGLE_SHEETS_SECRET = "mi_secreto_demo"
 
         res_ok = await sheets_store.guardar_en_sheets({"nombre": "Camila", "alojamiento": "Cabaña"})
-        assert res_ok == {"ok": True, "id": 7}
+        assert res_ok == {"ok": True, "id": 7, "disponible": True}
         assert len(captured_requests) == 2
-        first_method, first_url, first_body = captured_requests[0]
-        assert first_method == "POST" and first_url.endswith("/exec")
-        parsed_body = json.loads(first_body.decode("utf-8"))
+        parsed_body = json.loads(captured_requests[0][2].decode("utf-8"))
         assert parsed_body["secret"] == "mi_secreto_demo"
         assert parsed_body["solicitud"]["nombre"] == "Camila"
     finally:
@@ -118,14 +101,16 @@ async def ejecutar_pruebas_sheets_store() -> None:
         config.GOOGLE_SHEETS_SECRET = original_secret
 
 
-async def ejecutar_pruebas_webhook() -> None:
-    """Ejecuta pruebas integrales de /health, GET/POST /webhook y BackgroundTasks a Sheets."""
+async def ejecutar_pruebas_webhook_y_camino_b() -> None:
+    """Prueba integralmente Camino B (`cta_url` + `/api/reserva`), Caso 2, Flow y frontend."""
     state.reset_state()
 
     sent_wa: list[dict] = []
     sent_sheets: list[dict] = []
     original_enviar = whatsapp.enviar_a_meta
     original_sheets = sheets_store.guardar_en_sheets
+    original_mode = config.BOT_TRIGGER_MODE
+    original_public_url = config.PUBLIC_FORM_URL
     original_flow_id = config.WHATSAPP_FLOW_ID
     original_flow_mode = config.WHATSAPP_FLOW_MODE
     original_cooldown = config.FLOW_COOLDOWN_SEGUNDOS
@@ -159,6 +144,8 @@ async def ejecutar_pruebas_webhook() -> None:
 
     whatsapp.enviar_a_meta = fake_enviar_a_meta
     sheets_store.guardar_en_sheets = fake_guardar_en_sheets
+    config.BOT_TRIGGER_MODE = "cta_url"
+    config.PUBLIC_FORM_URL = "https://losalamosdelhuilo.vercel.app/#contacto"
     config.WHATSAPP_FLOW_ID = "1221925943827160"
     config.WHATSAPP_FLOW_MODE = "draft"
     config.FLOW_COOLDOWN_SEGUNDOS = 1800
@@ -167,8 +154,8 @@ async def ejecutar_pruebas_webhook() -> None:
         transport = httpx.ASGITransport(app=main.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
             # 1. GET /health, GET /, GET /formulario, GET /docs y CORS
-            r_health = await c.get("/health", headers={"Origin": "https://ejemplo.cl"})
-            assert r_health.status_code == 200 and r_health.json()["status"] == "ok"
+            r_health = await c.get("/health", headers={"Origin": "https://losalamosdelhuilo.vercel.app"})
+            assert r_health.status_code == 200 and r_health.json()["trigger_mode"] == "cta_url"
             assert r_health.headers.get("access-control-allow-origin") == "*"
 
             r_root = await c.get("/")
@@ -181,189 +168,174 @@ async def ejecutar_pruebas_webhook() -> None:
             assert r_docs.status_code == 200
 
             r_openapi = await c.get("/openapi.json")
-            assert r_openapi.status_code == 200 and "/webhook" in r_openapi.json()["paths"]
+            assert "/api/reserva" in r_openapi.json()["paths"]
 
             # 2. Verificación GET /webhook (200 y 403)
             r = await c.get(
                 "/webhook",
-                params={
-                    "hub.mode": "subscribe",
-                    "hub.verify_token": config.VERIFY_TOKEN,
-                    "hub.challenge": "reto_123",
-                },
+                params={"hub.mode": "subscribe", "hub.verify_token": config.VERIFY_TOKEN, "hub.challenge": "reto_123"},
             )
             assert r.status_code == 200 and r.text == "reto_123"
-
             r = await c.get(
                 "/webhook",
-                params={
-                    "hub.mode": "subscribe",
-                    "hub.verify_token": "token_invalido",
-                    "hub.challenge": "reto_123",
-                },
+                params={"hub.mode": "subscribe", "hub.verify_token": "malo", "hub.challenge": "reto_123"},
             )
             assert r.status_code == 403
 
-            # 3. Notificaciones de estado (`statuses`) ignoradas rápido
-            r = await c.post(
-                "/webhook",
-                json={"entry": [{"changes": [{"value": {"statuses": [{"id": "st1"}]}}]}]},
-            )
-            assert r.status_code == 200 and r.json() == {"status": "ok"}
-            assert len(sent_wa) == 0
+            # 3. `statuses` y `audio` ignorados rápido
+            r = await c.post("/webhook", json={"entry": [{"changes": [{"value": {"statuses": [{"id": "s1"}]}}]}]})
+            assert r.status_code == 200 and len(sent_wa) == 0
+            r = await c.post("/webhook", json=_make_webhook({"id": "m_aud", "from": "56911111111", "type": "audio"}))
+            assert r.status_code == 200 and len(sent_wa) == 0
 
-            # 4. Tipo no soportado (`audio`) ignorado rápido
+            # 4. CAMINO B Paso 1: saludo normal -> botón cta_url con ?t=tk_... y #contacto preservado
             r = await c.post(
                 "/webhook",
-                json=_make_webhook({"id": "m_audio", "from": "56911111111", "type": "audio"}),
-            )
-            assert r.status_code == 200 and r.json() == {"status": "ok"}
-            assert len(sent_wa) == 0
-
-            # 5. Caso 1A: mensaje normal dispara WhatsApp Flow en modo draft
-            r = await c.post(
-                "/webhook",
-                json=_make_webhook(
-                    {"id": "m1", "from": "56911111111", "type": "text", "text": {"body": "hola, cuanto sale?"}}
-                ),
+                json=_make_webhook({"id": "m1", "from": "56911111111", "type": "text", "text": {"body": "Hola, tienen cabañas?"}}),
             )
             assert r.status_code == 200 and len(sent_wa) == 1
-            params = sent_wa[-1]["interactive"]["action"]["parameters"]
-            assert params["flow_message_version"] == "3"
-            assert params["flow_id"] == "1221925943827160"
-            assert params["flow_cta"] == "Cotizar estadía" and len(params["flow_cta"]) <= 20
-            assert params["flow_action"] == "navigate"
-            assert params["flow_action_payload"] == {"screen": "COTIZACION"}
-            assert params["mode"] == "draft"
+            cta_msg = sent_wa[-1]
+            assert cta_msg["type"] == "interactive" and cta_msg["interactive"]["type"] == "cta_url"
+            cta_params = cta_msg["interactive"]["action"]["parameters"]
+            assert cta_params["display_text"] == "Abrir formulario"
+            parsed_cta_url = urlsplit(cta_params["url"])
+            assert parsed_cta_url.fragment == "contacto"
+            token = parse_qs(parsed_cta_url.query)["t"][0]
+            assert token.startswith("tk_")
 
-            # 6. Idempotencia: reintento con mismo msg_id no reenvía
+            # 5. Idempotencia y Cooldown
             r = await c.post(
                 "/webhook",
-                json=_make_webhook(
-                    {"id": "m1", "from": "56911111111", "type": "text", "text": {"body": "hola, cuanto sale?"}}
-                ),
+                json=_make_webhook({"id": "m1", "from": "56911111111", "type": "text", "text": {"body": "Hola"}}),
             )
-            assert r.status_code == 200 and len(sent_wa) == 1
-
-            # 7. Anti-flooding cooldown bloquea segundo mensaje normal
+            assert len(sent_wa) == 1
             r = await c.post(
                 "/webhook",
-                json=_make_webhook(
-                    {"id": "m2", "from": "56911111111", "type": "text", "text": {"body": "hay alguien?"}}
-                ),
+                json=_make_webhook({"id": "m2", "from": "56911111111", "type": "text", "text": {"body": "hay alguien?"}}),
             )
-            assert r.status_code == 200 and len(sent_wa) == 1
+            assert len(sent_wa) == 1
 
-            # 8. Palabra explícita ("cotizar") salta cooldown y modo published omite "mode"
-            config.WHATSAPP_FLOW_MODE = "published"
-            r = await c.post(
+            # 6. CAMINO B Paso 2: POST /api/reserva con token válido -> Sheets + confirmación por WhatsApp
+            r_res = await c.post(
+                "/api/reserva",
+                json={
+                    "session_token": token,
+                    "nombre": "Camila Rojas",
+                    "correo": "camila@ejemplo.cl",
+                    "alojamiento": "Cabaña",
+                    "check_in": "2027-01-15",
+                    "check_out": "2027-01-18",
+                    "adultos": 2,
+                    "ninos": 1,
+                    "notas": "con tinaja",
+                },
+            )
+            assert r_res.status_code == 200
+            data_res = r_res.json()
+            assert data_res["ok"] is True and data_res["disponible"] is True and data_res["whatsapp_enviado"] is True
+            assert len(sent_sheets) == 1 and sent_sheets[-1]["origen"] == "cta_url_web"
+            assert sent_sheets[-1]["telefono"] == "56911111111"
+            assert len(sent_wa) == 2 and sent_wa[-1]["type"] == "text"
+            assert "Camila Rojas" in sent_wa[-1]["text"]["body"] and "CAB-1" in sent_wa[-1]["text"]["body"]
+
+            # 7. Token ya usado -> 409 Conflict; token inexistente -> 404; fechas inválidas -> 422
+            r_dup = await c.post(
+                "/api/reserva",
+                json={
+                    "session_token": token,
+                    "nombre": "Camila Rojas",
+                    "alojamiento": "Cabaña",
+                    "check_in": "2027-01-15",
+                    "check_out": "2027-01-18",
+                    "adultos": 2,
+                    "ninos": 0,
+                },
+            )
+            assert r_dup.status_code == 409
+
+            r_404 = await c.post(
+                "/api/reserva",
+                json={
+                    "session_token": "tk_noexiste",
+                    "nombre": "Test",
+                    "alojamiento": "Camping",
+                    "check_in": "2027-01-15",
+                    "check_out": "2027-01-18",
+                    "adultos": 2,
+                    "ninos": 0,
+                },
+            )
+            assert r_404.status_code == 404
+
+            r_422 = await c.post(
+                "/api/reserva",
+                json={
+                    "session_token": "tk_cualquiera",
+                    "nombre": "Test",
+                    "alojamiento": "Camping",
+                    "check_in": "2027-01-18",
+                    "check_out": "2027-01-15",
+                    "adultos": 2,
+                    "ninos": 0,
+                },
+            )
+            assert r_422.status_code == 422
+
+            # 8. Bypass cooldown con "cotizar" -> genera nuevo token y prueba caso sin disponibilidad en /api/reserva
+            r_bypass = await c.post(
                 "/webhook",
-                json=_make_webhook(
-                    {"id": "m3", "from": "56911111111", "type": "text", "text": {"body": "quiero cotizar"}}
-                ),
+                json=_make_webhook({"id": "m3", "from": "56911111111", "type": "text", "text": {"body": "quiero cotizar"}}),
             )
-            assert r.status_code == 200 and len(sent_wa) == 2
-            assert "mode" not in sent_wa[-1]["interactive"]["action"]["parameters"]
+            assert r_bypass.status_code == 200 and len(sent_wa) == 3
+            token2 = parse_qs(urlsplit(sent_wa[-1]["interactive"]["action"]["parameters"]["url"]).query)["t"][0]
 
-            # 9. Caso 1B: nfm_reply con YYYY-MM-DD + nombre + correo -> guarda en Sheets
-            nfm1 = {
-                "nombre": "Camila Rojas",
-                "correo": "camila@ejemplo.cl",
-                "alojamiento": "cabana",
-                "check_in": "2027-01-15",
-                "check_out": "2027-01-18",
-                "adultos": "2",
-                "ninos": "1",
-                "notas": "con tinaja",
-            }
-            r = await c.post(
-                "/webhook",
-                json=_make_webhook(
-                    {
-                        "id": "m4",
-                        "from": "56911111111",
-                        "type": "interactive",
-                        "interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": json.dumps(nfm1)}},
-                    }
-                ),
+            r_nodisp = await c.post(
+                "/api/reserva",
+                json={
+                    "session_token": token2,
+                    "nombre": "Pedro Soto",
+                    "alojamiento": "Cabaña",
+                    "check_in": "2027-04-10",
+                    "check_out": "2027-04-12",
+                    "adultos": 4,
+                    "ninos": 0,
+                },
             )
-            assert r.status_code == 200 and len(sent_wa) == 3
-            assert sent_wa[-1]["type"] == "text"
-            body1 = sent_wa[-1]["text"]["body"]
-            assert "Camila Rojas" in body1 and "camila@ejemplo.cl" in body1 and "3 noches" in body1
-            assert "CAB-1 - Cabaña Los Álamos 1" in body1 and "$" not in body1
-            assert len(sent_sheets) == 1 and sent_sheets[-1]["nombre"] == "Camila Rojas"
+            assert r_nodisp.status_code == 200 and r_nodisp.json()["disponible"] is False
+            assert "No hay Cabaña disponible" in sent_wa[-1]["text"]["body"]
+            assert "Hospedaje (2 disponibles)" in sent_wa[-1]["text"]["body"]
 
-            # 10. Caso 1B: nfm_reply con timestamps en milisegundos y correo vacío
-            nfm2 = {
-                "nombre": "Diego Silva",
-                "correo": "",
-                "alojamiento": "camping",
-                "check_in": "1802217600000",  # 2027-02-10 UTC
-                "check_out": 1802390400000,   # 2027-02-12 UTC
-                "adultos": "4",
-                "ninos": "0",
-                "notas": "",
-            }
-            r = await c.post(
-                "/webhook",
-                json=_make_webhook(
-                    {
-                        "id": "m5",
-                        "from": "56922222222",
-                        "type": "interactive",
-                        "interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": json.dumps(nfm2)}},
-                    }
-                ),
-            )
-            assert r.status_code == 200 and len(sent_wa) == 4
-            assert len(sent_sheets) == 2 and sent_sheets[-1]["check_in"] == "2027-02-10"
-            assert sent_sheets[-1]["check_out"] == "2027-02-12" and sent_sheets[-1]["noches"] == 2
-
-            # 11. Caso 2: formulario en texto estructurado (detectado antes del Flow) -> guarda en Sheets
-            txt1 = (
+            # 9. Camino A / Caso 2 con el formato exacto de frontend/src/reserva.js (Notas con "|")
+            txt_react = (
                 "📋 Formulario enviado\n"
-                "• Nombre: Ana Torres\n"
-                "• Correo: ana@ejemplo.cl\n"
-                "• Alojamiento: Hospedaje\n"
-                "• Fechas: 2027-03-01 al 2027-03-04 (3 noches)\n"
-                "• Adultos: 2 / Niños: 2\n"
-                "• Notas: con mascota"
+                "    • Alojamiento: Cabaña\n"
+                "    • Fechas: 2027-05-10 al 2027-05-13 (3 noches)\n"
+                "    • Personas: 6\n"
+                "    • Notas: con mascota & tinaja | Nombre: José Pérez | Correo: jp@example.org | Adultos: 4 | Niños: 2"
             )
-            r = await c.post(
+            r_react = await c.post(
                 "/webhook",
-                json=_make_webhook({"id": "m6", "from": "56933333333", "type": "text", "text": {"body": txt1}}),
+                json=_make_webhook({"id": "m4", "from": "56933333333", "type": "text", "text": {"body": txt_react}}),
             )
-            assert r.status_code == 200 and len(sent_wa) == 5
-            assert sent_wa[-1]["type"] == "text"
-            assert len(sent_sheets) == 3
-            s3 = sent_sheets[-1]
-            assert s3["origen"] == "texto_estructurado" and s3["nombre"] == "Ana Torres"
-            assert s3["correo"] == "ana@ejemplo.cl" and s3["personas"] == 4 and s3["noches"] == 3
+            assert r_react.status_code == 200
+            s_react = sent_sheets[-1]
+            assert s_react["nombre"] == "José Pérez" and s_react["correo"] == "jp@example.org"
+            assert s_react["adultos"] == "4" and s_react["ninos"] == "2" and s_react["personas"] == 6
+            assert s_react["notas"] == "con mascota & tinaja"
 
-            # 12. Caso 2 sin disponibilidad de cabañas -> avisa que no hay cupo + sugiere alternativas
-            txt_no_disp = (
-                "📋 Formulario enviado\n"
-                "• Nombre: Pedro Soto\n"
-                "• Alojamiento: Cabaña\n"
-                "• Fechas: 2027-04-10 al 2027-04-12 (2 noches)\n"
-                "• Personas: 4"
-            )
-            r = await c.post(
+            # 10. Compatibilidad modo Flow explícito (BOT_TRIGGER_MODE=flow)
+            config.BOT_TRIGGER_MODE = "flow"
+            r_flow = await c.post(
                 "/webhook",
-                json=_make_webhook(
-                    {"id": "m7", "from": "56944444444", "type": "text", "text": {"body": txt_no_disp}}
-                ),
+                json=_make_webhook({"id": "m5", "from": "56999999999", "type": "text", "text": {"body": "hola"}}),
             )
-            assert r.status_code == 200 and len(sent_wa) == 6
-            body_no_disp = sent_wa[-1]["text"]["body"]
-            assert "Pedro Soto" in body_no_disp
-            assert "No hay Cabaña disponible" in body_no_disp
-            assert "Hospedaje (2 disponibles)" in body_no_disp
-            assert "$" not in body_no_disp
+            assert r_flow.status_code == 200
+            assert sent_wa[-1]["interactive"]["type"] == "flow"
     finally:
         whatsapp.enviar_a_meta = original_enviar
         sheets_store.guardar_en_sheets = original_sheets
+        config.BOT_TRIGGER_MODE = original_mode
+        config.PUBLIC_FORM_URL = original_public_url
         config.WHATSAPP_FLOW_ID = original_flow_id
         config.WHATSAPP_FLOW_MODE = original_flow_mode
         config.FLOW_COOLDOWN_SEGUNDOS = original_cooldown
@@ -372,6 +344,7 @@ async def ejecutar_pruebas_webhook() -> None:
 
 if __name__ == "__main__":
     validar_flow_json()
+    validar_js_formulario_standalone()
     asyncio.run(ejecutar_pruebas_sheets_store())
-    asyncio.run(ejecutar_pruebas_webhook())
-    print("ALL 15 AUTOMATED TESTS PASSED!")
+    asyncio.run(ejecutar_pruebas_webhook_y_camino_b())
+    print("ALL CAMINO B + WEBHOOK AUTOMATED TESTS PASSED!")

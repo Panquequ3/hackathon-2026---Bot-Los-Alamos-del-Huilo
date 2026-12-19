@@ -1,36 +1,116 @@
-"""Entrypoint FastAPI para Los Álamos del Huilo (Webhook WhatsApp + Frontend).
+"""Entrypoint FastAPI para Los Álamos del Huilo (Webhook WhatsApp + Camino B + Frontend).
 
-Orquesta las rutas HTTP y sirve los archivos estáticos de `frontend/` en Render,
-delegando la lógica de negocio a los módulos encapsulados en `backend/bot/`:
-- `backend.bot.config`: variables de entorno, CORS y constantes.
-- `backend.bot.whatsapp`: conexión HTTP con Meta Graph API v27.0.
-- `backend.bot.parsers`: parseo de Caso 1 (Flow), Caso 2 (texto) y confirmación.
-- `backend.bot.state`: idempotencia por `msg_id` y cooldown anti-flooding.
+Orquesta las rutas HTTP y sirve los archivos estáticos en Render, delegando la
+lógica de negocio a los módulos encapsulados en `backend/bot/`:
+- `backend.bot.config`: variables de entorno, modo `cta_url`/`flow`, CORS y constantes.
+- `backend.bot.whatsapp`: conexión HTTP con Meta Graph API v27.0 (`cta_url`, texto, Flow).
+- `backend.bot.parsers`: parseo de Camino B, Caso 2 (texto), Flow y confirmación.
+- `backend.bot.state`: idempotencia por `msg_id`, cooldown y tokens de sesión de 24h.
 - `backend.bot.sheets_store`: persistencia y disponibilidad en Google Sheets.
 """
 
+from datetime import date
 import json
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.bot import config, parsers, sheets_store, state, whatsapp
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR / "frontend"
+FRONTEND_DIST_DIR = FRONTEND_DIR / "dist"
+
+
+class ReservaDirectaRequest(BaseModel):
+    """Payload enviado por el formulario web en Camino B (`POST /api/reserva`)."""
+
+    session_token: str = Field(..., min_length=4, description="Token temporal `?t=tk_...` recibido desde WhatsApp.")
+    nombre: str = Field(..., min_length=1, max_length=120, description="Nombre completo del huésped.")
+    correo: str | None = Field(default=None, max_length=160, description="Correo opcional del huésped.")
+    alojamiento: str = Field(..., min_length=1, description="Cabaña, Hospedaje o Camping.")
+    check_in: date = Field(..., description="Fecha de entrada en formato YYYY-MM-DD.")
+    check_out: date = Field(..., description="Fecha de salida en formato YYYY-MM-DD (posterior a check_in).")
+    adultos: int | str = Field(..., description="Cantidad de adultos (entero >= 1 o '7+').")
+    ninos: int | str = Field(default=0, description="Cantidad de niños (entero >= 0 o '5+').")
+    notas: str | None = Field(default=None, max_length=400, description="Notas adicionales opcionales.")
+
+    @field_validator("nombre", "alojamiento")
+    @classmethod
+    def _no_vacio(cls, v: str) -> str:
+        limpio = v.strip()
+        if not limpio:
+            raise ValueError("Este campo es obligatorio.")
+        return limpio
+
+    @field_validator("adultos")
+    @classmethod
+    def _validar_adultos(cls, v: int | str) -> int | str:
+        if isinstance(v, int):
+            if v < 1:
+                raise ValueError("Debe haber al menos 1 adulto.")
+            return v
+        limpio = v.strip()
+        if limpio.isdigit() and int(limpio) >= 1:
+            return int(limpio)
+        if limpio.endswith("+") and limpio[:-1].isdigit() and int(limpio[:-1]) >= 1:
+            return limpio
+        raise ValueError("Cantidad de adultos inválida.")
+
+    @field_validator("ninos")
+    @classmethod
+    def _validar_ninos(cls, v: int | str) -> int | str:
+        if isinstance(v, int):
+            if v < 0:
+                raise ValueError("La cantidad de niños no puede ser negativa.")
+            return v
+        limpio = v.strip()
+        if limpio.isdigit() and int(limpio) >= 0:
+            return int(limpio)
+        if limpio.endswith("+") and limpio[:-1].isdigit() and int(limpio[:-1]) >= 0:
+            return limpio
+        raise ValueError("Cantidad de niños inválida.")
+
+    @model_validator(mode="after")
+    def _validar_fechas(self) -> "ReservaDirectaRequest":
+        if self.check_out <= self.check_in:
+            raise ValueError("La fecha de Check-out debe ser posterior al Check-in.")
+        return self
+
+
+def _construir_url_formulario_con_token(request: Request, token: str) -> str:
+    """Resuelve la URL pública del formulario y agrega `?t=<token>` preservando `#fragment`."""
+    base_url = config.PUBLIC_FORM_URL
+    if not base_url:
+        proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+        if host:
+            base_url = f"{proto}://{host}/formulario"
+
+    if not base_url:
+        return ""
+
+    partes = urlsplit(base_url)
+    query_items = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True) if k != "t"]
+    query_items.append(("t", token))
+    return urlunsplit((partes.scheme, partes.netloc, partes.path, urlencode(query_items), partes.fragment))
+
 
 app = FastAPI(
-    title="Bot Los Álamos del Huilo — WhatsApp Webhook & Frontend",
+    title="Bot Los Álamos del Huilo — WhatsApp Webhook (Camino B cta_url)",
     description=(
         "Webhook de WhatsApp Business Cloud API (Meta Graph API v27.0) para "
-        "capturar solicitudes estructuradas de Cabaña, Hospedaje y Camping "
-        "mediante WhatsApp Flow nativo (Caso 1) o texto estructurado (Caso 2), "
-        "con verificación de disponibilidad en Google Sheets y soporte para servir el frontend."
+        "Los Álamos del Huilo (Cabaña, Hospedaje y Camping). Soporta:\n"
+        "- **Camino B (`cta_url` -> `POST /api/reserva`):** sin error `139000`, con token de sesión de 24h y confirmación automática por WhatsApp.\n"
+        "- **Caso 2 (texto estructurado / Camino A `wa.me`):** para visitantes directos desde la web.\n"
+        "- **Google Sheets:** persistencia y validación automática de disponibilidad contra la hoja `Alojamientos`."
     ),
-    version="2.2.0",
+    version="2.3.0",
 )
 
 app.add_middleware(
@@ -50,8 +130,77 @@ app.add_middleware(
     responses={200: {"description": "Servicio activo."}},
 )
 async def health_check() -> dict[str, str]:
-    """Devuelve estado saludable del servicio."""
-    return {"status": "ok", "service": "bot-los-alamos-del-huilo"}
+    """Devuelve estado saludable del servicio y el modo activo."""
+    return {
+        "status": "ok",
+        "service": "bot-los-alamos-del-huilo",
+        "trigger_mode": config.BOT_TRIGGER_MODE,
+    }
+
+
+@app.post(
+    "/api/reserva",
+    tags=["Camino B (Formulario Web)"],
+    summary="Recibir reserva directa desde formulario web (`cta_url`)",
+    description=(
+        "Valida el `session_token` temporal (`?t=tk_...`) generado cuando el cliente "
+        "escribió en WhatsApp, guarda la solicitud y consulta disponibilidad en Google "
+        "Sheets, y envía **1 sola burbuja** de confirmación automática al WhatsApp del "
+        "cliente dentro de la ventana gratuita de 24 horas."
+    ),
+    responses={
+        200: {"description": "Reserva registrada, disponibilidad evaluada y confirmación enviada por WhatsApp."},
+        404: {"description": "Token de sesión inexistente o expirado."},
+        409: {"description": "Este enlace ya fue utilizado para enviar una solicitud."},
+        422: {"description": "Datos del formulario inválidos (ej. `check_out <= check_in`)."},
+    },
+)
+async def crear_reserva_directa(body: ReservaDirectaRequest) -> dict:
+    """Endpoint del Camino B: POST directo desde el formulario web al backend."""
+    telefono, err = state.resolver_token_sesion(body.session_token, consumir=False)
+    if err == "already_used":
+        raise HTTPException(
+            status_code=409,
+            detail="Esta solicitud ya fue enviada anteriormente. Si deseas cotizar de nuevo, escribe 'cotizar' en WhatsApp.",
+        )
+    if err or not telefono:
+        raise HTTPException(
+            status_code=404,
+            detail="El enlace de sesión expiró o no es válido. Puedes enviar tu consulta directamente por WhatsApp.",
+        )
+
+    solicitud = parsers.construir_solicitud_web(
+        telefono=telefono,
+        session_token=body.session_token,
+        nombre=body.nombre,
+        correo=body.correo,
+        alojamiento=body.alojamiento,
+        check_in=body.check_in.isoformat(),
+        check_out=body.check_out.isoformat(),
+        adultos=body.adultos,
+        ninos=body.ninos,
+        notas=body.notas,
+    )
+
+    # Consumir token para evitar duplicados por doble clic
+    state.resolver_token_sesion(body.session_token, consumir=True)
+    state.registrar_solicitud(solicitud)
+    print(f"[SOLICITUD CAMINO B] {json.dumps(solicitud, ensure_ascii=False)}")
+
+    disponibilidad = await sheets_store.guardar_en_sheets(solicitud)
+    mensaje_confirmacion = parsers.formatear_confirmacion(solicitud, disponibilidad=disponibilidad)
+    whatsapp_ok = await whatsapp.enviar_texto(telefono, mensaje_confirmacion)
+
+    return {
+        "ok": True,
+        "solicitud_id": disponibilidad.get("id") if isinstance(disponibilidad, dict) else None,
+        "disponible": disponibilidad.get("disponible") if isinstance(disponibilidad, dict) else None,
+        "unidad_sugerida": disponibilidad.get("unidad_sugerida") if isinstance(disponibilidad, dict) else "",
+        "motivo": disponibilidad.get("motivo") if isinstance(disponibilidad, dict) else "",
+        "alternativas": disponibilidad.get("alternativas") if isinstance(disponibilidad, dict) else [],
+        "whatsapp_enviado": whatsapp_ok,
+        "mensaje_confirmacion": mensaje_confirmacion,
+    }
 
 
 @app.get(
@@ -86,14 +235,14 @@ async def verificar_webhook(request: Request) -> Response:
         "Recibe eventos entrantes de Meta WhatsApp Cloud API. Aplica respuesta "
         "rápida `{'status': 'ok'}` ante estados (`statuses`) o tipos no soportados, "
         "idempotencia por `msg['id']`, y enruta:\n"
-        "- **Caso 1B (`nfm_reply`):** parsea el JSON del WhatsApp Flow, consulta disponibilidad en Google Sheets y responde en 1 mensaje.\n"
-        "- **Caso 2 (texto estructurado):** detecta formularios pre-llenados antes del Flow, consulta disponibilidad en Google Sheets y responde en 1 mensaje.\n"
-        "- **Caso 1A (texto normal):** envía 1 mensaje interactivo de WhatsApp Flow respetando el cooldown anti-flooding."
+        "- **Flow `nfm_reply` (si está activo):** parsea el JSON del Flow, consulta Google Sheets y confirma en 1 mensaje.\n"
+        "- **Caso 2 (texto estructurado / Camino A `wa.me`):** detecta formularios pre-llenados, consulta Google Sheets y confirma en 1 mensaje.\n"
+        "- **Camino B (`cta_url`, por defecto):** ante un mensaje conversacional normal genera un token `?t=tk_...` (24h) y envía 1 botón interactivo `cta_url` (sin error `139000`), respetando el cooldown anti-flooding."
     ),
     responses={200: {"description": "Evento recibido y procesado (`{'status': 'ok'}`)."}},
 )
 async def recibir_mensaje(request: Request) -> dict[str, str]:
-    """Procesa mensajes entrantes desde Meta y despacha Caso 1 o Caso 2."""
+    """Procesa mensajes entrantes desde Meta y despacha Camino B, Caso 2 o Flow."""
     try:
         data = await request.json()
     except Exception:
@@ -121,7 +270,7 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
         print(f"[DUPLICADO IGNORADO] msg_id={msg_id}")
         return {"status": "ok"}
 
-    # CASO 1B: Respuesta nativa de WhatsApp Flow (nfm_reply)
+    # Respuesta nativa de WhatsApp Flow (nfm_reply) — mantenida por compatibilidad
     if tipo_msg == "interactive":
         interactive = msg.get("interactive", {})
         if interactive.get("type") == "nfm_reply":
@@ -148,7 +297,7 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
 
     print(f"[IN] de={telefono} msg_id={msg_id} texto={texto!r}")
 
-    # CASO 2: Detectar formulario enviado como texto estructurado ANTES del Flow
+    # CASO 2 / CAMINO A: Detectar formulario enviado como texto estructurado ANTES del botón CTA
     solicitud_texto = parsers.parsear_formulario_texto(texto, telefono=telefono, msg_id=msg_id)
     if solicitud_texto:
         state.registrar_solicitud(solicitud_texto)
@@ -160,12 +309,21 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
         )
         return {"status": "ok"}
 
-    # CASO 1A: Mensaje conversacional normal -> enviar WhatsApp Flow (con cooldown)
+    # Anti-flooding (cooldown)
     if not state.puede_enviar_flow(telefono, texto):
-        print(f"[COOLDOWN ACTIVO] de={telefono} (sin reenviar Flow)")
+        print(f"[COOLDOWN ACTIVO] de={telefono} (sin reenviar botón/Flow)")
         return {"status": "ok"}
 
-    if await whatsapp.enviar_flow_cotizacion(telefono):
+    # Modo Flow explícito (solo si BOT_TRIGGER_MODE=flow)
+    if config.BOT_TRIGGER_MODE == "flow":
+        if await whatsapp.enviar_flow_cotizacion(telefono):
+            state.registrar_flow_enviado(telefono)
+        return {"status": "ok"}
+
+    # CAMINO B (por defecto): botón interactivo cta_url con token de sesión de 24h (sin error 139000)
+    token = state.crear_token_sesion(telefono)
+    url_formulario = _construir_url_formulario_con_token(request, token)
+    if await whatsapp.enviar_cta_url_formulario(telefono, url_formulario):
         state.registrar_flow_enviado(telefono)
     return {"status": "ok"}
 
@@ -173,7 +331,7 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
 @app.get(
     "/formulario",
     tags=["Frontend"],
-    summary="Formulario web de consulta por WhatsApp",
+    summary="Formulario web de consulta (soporta Camino B `?t=` y Camino A `wa.me`)",
     description="Sirve el formulario standalone `frontend/formulario_reserva.html`.",
 )
 async def ver_formulario() -> Response:
@@ -186,16 +344,18 @@ async def ver_formulario() -> Response:
 
 @app.get("/", include_in_schema=False)
 async def ver_inicio() -> Response:
-    """Sirve `frontend/index.html` apenas exista; mientras tanto muestra `formulario_reserva.html`."""
-    index_file = FRONTEND_DIR / "index.html"
-    if index_file.exists():
-        return FileResponse(index_file)
+    """Sirve el build de producción `frontend/dist/index.html` si existe; si no, `formulario_reserva.html`."""
+    dist_index = FRONTEND_DIST_DIR / "index.html"
+    if dist_index.exists():
+        return FileResponse(dist_index)
     form_file = FRONTEND_DIR / "formulario_reserva.html"
     if form_file.exists():
         return FileResponse(form_file)
     return Response(status_code=404)
 
 
-# Montaje de archivos estáticos al final para no interferir con /health, /webhook ni /docs
-if FRONTEND_DIR.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+# Montaje de archivos estáticos compilados (si existe frontend/dist) o assets sin pisar /health, /webhook ni /docs
+if FRONTEND_DIST_DIR.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST_DIR, html=True), name="frontend_dist")
+elif FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="frontend_static")
