@@ -25,10 +25,14 @@ export default function Reserva({ tipo, elegir }) {
   useEffect(() => {
     setToday(hoy())
     const token = new URLSearchParams(window.location.search).get('t')?.trim() || ''
-    if (token) {
-      setSessionToken(token)
-      document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' })
+    if (!token) return
+    setSessionToken(token)
+    const irAlFormulario = () => {
+      document.getElementById('contacto')?.scrollIntoView({ behavior: 'auto', block: 'start' })
     }
+    irAlFormulario()
+    window.addEventListener('load', irAlFormulario, { once: true })
+    return () => window.removeEventListener('load', irAlFormulario)
   }, [])
   useEffect(() => { setAviso('') }, [tipo, adultos, menores])
   const total = noches(entrada, salida)
