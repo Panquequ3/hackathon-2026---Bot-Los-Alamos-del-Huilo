@@ -6,15 +6,14 @@ encapsulados en `backend/bot/`:
 - `backend.bot.whatsapp`: conexión HTTP con Meta Graph API v27.0.
 - `backend.bot.parsers`: parseo de Caso 1 (Flow), Caso 2 (texto) y confirmación.
 - `backend.bot.state`: idempotencia por `msg_id` y cooldown anti-flooding.
-- `backend.bot.excel_store`: persistencia y exportación en `.xlsx`.
+- `backend.bot.sheets_store`: persistencia en Google Sheets vía Apps Script.
 """
 
 import json
 
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, FastAPI, Request, Response
 
-from backend.bot import config, excel_store, parsers, state, whatsapp
+from backend.bot import config, parsers, sheets_store, state, whatsapp
 
 app = FastAPI(
     title="Bot Los Álamos del Huilo — WhatsApp Webhook",
@@ -22,38 +21,22 @@ app = FastAPI(
         "Webhook de WhatsApp Business Cloud API (Meta Graph API v27.0) para "
         "capturar solicitudes estructuradas de Cabaña, Hospedaje y Camping "
         "mediante WhatsApp Flow nativo (Caso 1) o texto estructurado (Caso 2), "
-        "con persistencia automática en Excel."
+        "con persistencia automática en Google Sheets."
     ),
-    version="2.0.0",
+    version="2.1.0",
 )
 
 
 @app.get(
-    "/export/excel",
-    tags=["Exportación"],
-    summary="Descargar solicitudes en Excel (.xlsx)",
-    description=(
-        "Devuelve el archivo `solicitudes_los_alamos.xlsx` con todas las "
-        "solicitudes recibidas (Caso 1 y Caso 2). Si aún no existe el archivo, "
-        "crea uno vacío con los encabezados formateados."
-    ),
-    responses={
-        200: {
-            "description": "Archivo Excel (.xlsx) descargable.",
-            "content": {
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
-            },
-        }
-    },
+    "/health",
+    tags=["Sistema"],
+    summary="Verificación de salud del servicio",
+    description="Endpoint ligero para Render y monitoreo de disponibilidad.",
+    responses={200: {"description": "Servicio activo."}},
 )
-async def descargar_excel() -> FileResponse:
-    """Retorna el libro `.xlsx` actualizado para descarga directa."""
-    ruta = excel_store.asegurar_excel()
-    return FileResponse(
-        path=ruta,
-        filename=ruta.name,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
+async def health_check() -> dict[str, str]:
+    """Devuelve estado saludable del servicio."""
+    return {"status": "ok", "service": "bot-los-alamos-del-huilo"}
 
 
 @app.get(
@@ -88,13 +71,13 @@ async def verificar_webhook(request: Request) -> Response:
         "Recibe eventos entrantes de Meta WhatsApp Cloud API. Aplica respuesta "
         "rápida `{'status': 'ok'}` ante estados (`statuses`) o tipos no soportados, "
         "idempotencia por `msg['id']`, y enruta:\n"
-        "- **Caso 1B (`nfm_reply`):** parsea el JSON del WhatsApp Flow, guarda en Excel y confirma en 1 mensaje.\n"
-        "- **Caso 2 (texto estructurado):** detecta formularios pre-llenados antes del Flow, guarda en Excel y confirma en 1 mensaje.\n"
+        "- **Caso 1B (`nfm_reply`):** parsea el JSON del WhatsApp Flow, confirma en 1 mensaje y guarda en Google Sheets en segundo plano.\n"
+        "- **Caso 2 (texto estructurado):** detecta formularios pre-llenados antes del Flow, confirma en 1 mensaje y guarda en Google Sheets en segundo plano.\n"
         "- **Caso 1A (texto normal):** envía 1 mensaje interactivo de WhatsApp Flow respetando el cooldown anti-flooding."
     ),
     responses={200: {"description": "Evento recibido y procesado (`{'status': 'ok'}`)."}},
 )
-async def recibir_mensaje(request: Request) -> dict[str, str]:
+async def recibir_mensaje(request: Request, background_tasks: BackgroundTasks) -> dict[str, str]:
     """Procesa mensajes entrantes desde Meta y despacha Caso 1 o Caso 2."""
     try:
         data = await request.json()
@@ -131,8 +114,8 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
             solicitud = parsers.parsear_respuesta_flow(response_json, telefono=telefono, msg_id=msg_id)
             if solicitud:
                 state.registrar_solicitud(solicitud)
-                excel_store.guardar_en_excel(solicitud)
                 print(f"[SOLICITUD FLOW] {json.dumps(solicitud, ensure_ascii=False)}")
+                background_tasks.add_task(sheets_store.guardar_en_sheets, solicitud)
                 await whatsapp.enviar_texto(telefono, parsers.formatear_confirmacion(solicitud))
             return {"status": "ok"}
         return {"status": "ok"}
@@ -151,8 +134,8 @@ async def recibir_mensaje(request: Request) -> dict[str, str]:
     solicitud_texto = parsers.parsear_formulario_texto(texto, telefono=telefono, msg_id=msg_id)
     if solicitud_texto:
         state.registrar_solicitud(solicitud_texto)
-        excel_store.guardar_en_excel(solicitud_texto)
         print(f"[SOLICITUD TEXTO] {json.dumps(solicitud_texto, ensure_ascii=False)}")
+        background_tasks.add_task(sheets_store.guardar_en_sheets, solicitud_texto)
         await whatsapp.enviar_texto(telefono, parsers.formatear_confirmacion(solicitud_texto))
         return {"status": "ok"}
 

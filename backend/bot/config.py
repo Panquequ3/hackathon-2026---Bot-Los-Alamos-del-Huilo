@@ -2,18 +2,17 @@
 
 Carga las variables desde `.env` mediante `python-dotenv` y expone los
 parámetros de conexión a Meta Graph API v27.0, control anti-flooding y
-persistencia en Excel.
+persistencia en Google Sheets (Apps Script).
 """
 
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
 # ---------------------------------------------------------------------------
-# Variables de entorno (Meta WhatsApp Cloud API y comportamiento del bot)
+# Variables de entorno (Meta WhatsApp Cloud API y Google Sheets)
 # ---------------------------------------------------------------------------
 VERIFY_TOKEN: str = os.getenv("VERIFY_TOKEN", "mi_token_secreto")
 ACCESS_TOKEN: str = os.getenv("WHATSAPP_TOKEN", "")
@@ -21,7 +20,9 @@ PHONE_NUMBER_ID: str = os.getenv("PHONE_NUMBER_ID", "")
 WHATSAPP_FLOW_ID: str = os.getenv("WHATSAPP_FLOW_ID", "").strip()
 WHATSAPP_FLOW_MODE: str = os.getenv("WHATSAPP_FLOW_MODE", "").strip().lower()
 FLOW_COOLDOWN_SEGUNDOS: int = int(os.getenv("FLOW_COOLDOWN_SEGUNDOS", "1800"))
-EXCEL_PATH: Path = Path(os.getenv("EXCEL_PATH", "solicitudes_los_alamos.xlsx"))
+
+GOOGLE_SHEETS_WEBHOOK_URL: str = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
+GOOGLE_SHEETS_SECRET: str = os.getenv("GOOGLE_SHEETS_SECRET", "").strip()
 
 GRAPH_API_VERSION: str = "v27.0"
 API_URL: str = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{PHONE_NUMBER_ID}/messages"

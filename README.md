@@ -1,6 +1,6 @@
 # Bot Los Álamos del Huilo — WhatsApp Business Cloud API
 
-Webhook modular en **FastAPI + httpx + python-dotenv + openpyxl** conectado a **Meta Graph API `v27.0`** para capturar solicitudes estructuradas de alojamiento (**Cabaña**, **Hospedaje** y **Camping**) minimizando los mensajes salientes y guardando automáticamente cada solicitud en Excel (`.xlsx`).
+Webhook modular en **FastAPI + httpx + python-dotenv** conectado a **Meta Graph API `v27.0`** para capturar solicitudes estructuradas de alojamiento (**Cabaña**, **Hospedaje** y **Camping**) minimizando los mensajes salientes y guardando cada solicitud en vivo en **Google Sheets** mediante Google Apps Script (ideal para despliegue en Render).
 
 ---
 
@@ -8,56 +8,49 @@ Webhook modular en **FastAPI + httpx + python-dotenv + openpyxl** conectado a **
 
 ```text
 hackathon-2026---Bot-Los-Alamos-del-Huilo/
-├── main.py                      # Entrypoint FastAPI (rutas HTTP y orquestación)
+├── main.py                       # Entrypoint FastAPI (rutas HTTP y orquestación)
 ├── backend/
 │   ├── __init__.py
 │   └── bot/
 │       ├── __init__.py
-│       ├── config.py            # Variables de entorno y constantes de dominio
-│       ├── whatsapp.py          # Conexión HTTP con Meta Graph API v27.0
-│       ├── parsers.py           # Funciones puras: Caso 1 (Flow), Caso 2 (texto) y confirmación
-│       ├── state.py             # Idempotencia (msg_id), cooldown anti-flooding y memoria
-│       └── excel_store.py       # Guardado, migración de columnas y exportación .xlsx
+│       ├── config.py             # Variables de entorno y constantes de dominio
+│       ├── whatsapp.py           # Conexión HTTP con Meta Graph API v27.0
+│       ├── parsers.py            # Funciones puras: Caso 1 (Flow), Caso 2 (texto) y confirmación
+│       ├── state.py              # Idempotencia (msg_id), cooldown anti-flooding y memoria
+│       └── sheets_store.py       # Persistencia async en Google Sheets vía Apps Script
+├── scripts/
+│   └── google_apps_script.js     # Código para pegar en Google Sheets (Extensiones -> Apps Script)
 ├── tests/
-│   └── test_webhook.py          # Suite de pruebas automatizadas (12 pruebas end-to-end)
-├── flow_los_alamos.json         # Definición estática WhatsApp Flow JSON v7.0
-├── requirements.txt             # Dependencias Python
-├── .env.example                 # Plantilla de variables de entorno
-└── README.md                    # Esta documentación
+│   └── test_webhook.py           # Suite de pruebas automatizadas end-to-end
+├── flow_los_alamos.json          # Definición estática WhatsApp Flow JSON v7.0
+├── requirements.txt              # Dependencias Python (sin librerías pesadas)
+├── .env.example                  # Plantilla de variables de entorno
+└── README.md                     # Esta documentación
 ```
 
 ---
 
 ## Endpoints HTTP
 
-Una vez levantado el servidor, también puedes consultar la documentación interactiva OpenAPI en `http://127.0.0.1:8000/docs`.
+Al levantar el servidor puedes consultar la documentación OpenAPI interactiva en `http://127.0.0.1:8000/docs`.
 
-### 1. `GET /webhook` — Verificación inicial de Meta
+### 1. `GET /health` — Verificación de salud
+Endpoint ligero pensado para el Health Check de Render y monitoreo.
+- **Respuesta:** `200 application/json` → `{"status": "ok", "service": "bot-los-alamos-del-huilo"}`
+
+### 2. `GET /webhook` — Verificación inicial de Meta
 Valida la suscripción del webhook desde Meta Developers.
+- **Query params:** `hub.mode=subscribe`, `hub.verify_token` (`VERIFY_TOKEN`), `hub.challenge`.
+- **Respuestas:** `200 text/plain` (`hub.challenge`) o `403 Forbidden`.
 
-- **Query params:**
-  - `hub.mode`: debe ser `subscribe`
-  - `hub.verify_token`: debe coincidir con `VERIFY_TOKEN`
-  - `hub.challenge`: cadena enviada por Meta
-- **Respuestas:**
-  - `200 text/plain`: devuelve `hub.challenge`
-  - `403 Forbidden`: token inválido o modo distinto de `subscribe`
-
-### 2. `POST /webhook` — Recepción de mensajes y respuestas de WhatsApp
-Recibe eventos de WhatsApp Cloud API y responde siempre `200 {"status": "ok"}` de forma rápida ante estados (`statuses`) o tipos de mensaje no soportados (`audio`, `image`, `sticker`, etc.).
+### 3. `POST /webhook` — Recepción de mensajes y respuestas de WhatsApp
+Recibe eventos de WhatsApp Cloud API y responde siempre `200 {"status": "ok"}` rápido ante estados (`statuses`) o tipos de mensaje no soportados (`audio`, `image`, `sticker`, etc.).
 
 Flujo interno de enrutamiento:
 1. **Idempotencia:** ignora reintentos duplicados de Meta usando `msg["id"]`.
-2. **Caso 1B (`type == "interactive"` y `interactive.type == "nfm_reply"`):** parsea `response_json` del WhatsApp Flow (fechas en `YYYY-MM-DD` o timestamp ms/s), guarda la fila en Excel y responde **1 solo mensaje** consolidado confirmando el resumen.
-3. **Caso 2 (texto estructurado pre-llenado):** detecta formularios enviados como texto **antes** de disparar el Flow (`Nombre`, `Correo`, `Alojamiento`, `Fechas`, `Adultos / Niños` o `Personas`, `Notas`), guarda la fila en Excel y responde **1 solo mensaje** confirmando recepción.
+2. **Caso 1B (`type == "interactive"` y `interactive.type == "nfm_reply"`):** parsea `response_json` del WhatsApp Flow (fechas en `YYYY-MM-DD` o timestamp ms/s), agenda el guardado en Google Sheets en segundo plano (`BackgroundTasks`) y responde **1 solo mensaje** consolidado confirmando el resumen.
+3. **Caso 2 (texto estructurado pre-llenado):** detecta formularios enviados como texto **antes** de disparar el Flow (`Nombre`, `Correo`, `Alojamiento`, `Fechas`, `Adultos / Niños` o `Personas`, `Notas`), agenda el guardado en Google Sheets en segundo plano y responde **1 solo mensaje** confirmando recepción.
 4. **Caso 1A (texto conversacional normal):** evalúa cooldown (`FLOW_COOLDOWN_SEGUNDOS`, con bypass para `"cotizar"`, `"reservar"` o `"menú"`) y envía **1 solo mensaje** interactivo de WhatsApp Flow (`flow_message_version: "3"`, CTA `"Cotizar estadía"`, pantalla `"COTIZACION"`).
-
-- **Respuesta:** `200 application/json` → `{"status": "ok"}`
-
-### 3. `GET /export/excel` — Descarga de solicitudes en Excel (`.xlsx`)
-Descarga el archivo `solicitudes_los_alamos.xlsx` con todas las solicitudes recibidas (si no existe todavía, crea el libro vacío con encabezados estilizados).
-
-- **Respuesta:** `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
 
 ---
 
@@ -65,7 +58,7 @@ Descarga el archivo `solicitudes_los_alamos.xlsx` con todas las solicitudes reci
 
 ### `backend/bot/config.py`
 Centraliza la carga de `.env` y constantes del proyecto:
-- Variables de entorno: `VERIFY_TOKEN`, `ACCESS_TOKEN` (`WHATSAPP_TOKEN`), `PHONE_NUMBER_ID`, `WHATSAPP_FLOW_ID`, `WHATSAPP_FLOW_MODE`, `FLOW_COOLDOWN_SEGUNDOS` (default `1800`), `EXCEL_PATH` (default `solicitudes_los_alamos.xlsx`).
+- Variables de entorno: `VERIFY_TOKEN`, `ACCESS_TOKEN` (`WHATSAPP_TOKEN`), `PHONE_NUMBER_ID`, `WHATSAPP_FLOW_ID`, `WHATSAPP_FLOW_MODE`, `FLOW_COOLDOWN_SEGUNDOS` (default `1800`), `GOOGLE_SHEETS_WEBHOOK_URL`, `GOOGLE_SHEETS_SECRET`.
 - Constantes: `GRAPH_API_VERSION` (`"v27.0"`), `API_URL`, `MAX_MENSAJES_IDEMPOTENCIA` (`10_000`), `PALABRAS_REENVIO_FLOW` (`{"cotizar", "reservar", "menu"}`), `ALOJAMIENTOS_CANONICOS`.
 
 ### `backend/bot/whatsapp.py` (Conexión con Meta)
@@ -97,77 +90,64 @@ Centraliza la carga de `.env` y constantes del proyecto:
 | `registrar_solicitud` | `(solicitud: dict) -> None` | Agrega la solicitud al historial en memoria (`solicitudes_recibidas`). |
 | `reset_state` | `() -> None` | Limpia todas las estructuras en memoria (usado en pruebas). |
 
-### `backend/bot/excel_store.py` (Persistencia Excel)
+### `backend/bot/sheets_store.py` (Persistencia en Google Sheets)
 | Función | Firma | Descripción |
 | --- | --- | --- |
-| `asegurar_excel` | `(ruta: Path \| None = None) -> Path` | Garantiza la existencia del `.xlsx` con encabezados verde bosque (`#1B4332`), filtro automático y fila congelada. |
-| `guardar_en_excel` | `(solicitud: dict, ruta: Path \| None = None) -> int \| None` | Agrega una fila de forma segura (`threading.Lock`), migra columnas si el archivo previo tiene esquema antiguo y devuelve el ID incremental. |
+| `guardar_en_sheets` | `async (solicitud: dict) -> dict \| None` | Envía `{"solicitud": ..., "secret": ...}` por `POST` a `GOOGLE_SHEETS_WEBHOOK_URL` con `follow_redirects=True` (para la redirección `302` de Apps Script). Nunca lanza excepciones que rompan el webhook. |
 
-Columnas generadas en la hoja `Solicitudes`:
+Columnas creadas automáticamente en la hoja `Solicitudes` de Google Sheets:
 `ID | Fecha recepción | Origen | Teléfono | Nombre | Correo | Alojamiento | Check-in | Check-out | Noches | Fechas (texto) | Adultos | Niños | Personas | Notas | Estado | JSON completo`
 
 ---
 
-## WhatsApp Flow (`flow_los_alamos.json`)
+## Configurar Google Sheets (5 minutos)
 
-Definición estática **WhatsApp Flow JSON v7.0** (sin endpoint encriptado, sin strings vacíos, `terminal: true`, `success: true`, pantalla `COTIZACION`):
-- `nombre`: `TextInput` (`text`, obligatorio)
-- `correo`: `TextInput` (`email`, opcional)
-- `alojamiento`: `RadioButtonsGroup` obligatorio (`Cabaña`, `Hospedaje`, `Camping`)
-- `check_in` y `check_out`: `DatePicker` obligatorios
-- `adultos`: `Dropdown` obligatorio (`1` a `7+`)
-- `ninos`: `Dropdown` obligatorio (`0` a `5+`)
-- `notas`: `TextInput` opcional
-- `Footer`: acción `complete` enviando todos los campos vía `${form.<campo>}`
+1. Crea una hoja de cálculo nueva en [sheets.new](https://sheets.new).
+2. Ve a **Extensiones → Apps Script**.
+3. Borra el código por defecto y pega el contenido completo de `scripts/google_apps_script.js`.
+4. *(Opcional)* Define un texto cualquiera en `SHARED_SECRET` (y usa el mismo valor en `GOOGLE_SHEETS_SECRET`).
+5. Guarda y haz clic en **Implementar → Nueva implementación → Tipo: Aplicación web**:
+   - **Ejecutar como:** `Yo`
+   - **Quién tiene acceso:** `Cualquier persona`
+6. Autoriza los permisos y copia la **URL de la aplicación web** (`https://script.google.com/macros/s/.../exec`) en `GOOGLE_SHEETS_WEBHOOK_URL`.
 
 ---
 
-## Scripts y comandos útiles
+## Despliegue en Render (gratis, HTTPS fijo)
 
-### 1. Instalar dependencias
+1. Sube tus cambios a GitHub (`git add . && git commit && git push`).
+2. En [render.com](https://render.com) → **New + → Web Service** → conecta este repositorio.
+3. Configura:
+   - **Runtime:** `Python 3`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/health`
+4. En **Environment Variables**, agrega las variables de `.env.example` (`VERIFY_TOKEN`, `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `WHATSAPP_FLOW_ID`, `WHATSAPP_FLOW_MODE`, `FLOW_COOLDOWN_SEGUNDOS`, `GOOGLE_SHEETS_WEBHOOK_URL` y opcionalmente `GOOGLE_SHEETS_SECRET`).
+5. Una vez publicado, cambia en Meta Developers → **WhatsApp → Configuración → Webhook** la URL de `ngrok` por:
+   `https://<tu-servicio>.onrender.com/webhook`
+
+---
+
+## Scripts y comandos locales
+
+### Instalar dependencias y levantar en desarrollo
 ```bash
 uv venv .venv --seed
 uv pip install --python .venv/bin/python -r requirements.txt
 source .venv/bin/activate
-```
-
-### 2. Configurar variables de entorno
-Copia `.env.example` a `.env` y completa tus valores:
-```bash
-cp .env.example .env
-```
-
-### 3. Levantar el servidor en desarrollo
-```bash
-source .venv/bin/activate
 uvicorn main:app --reload
 ```
 
-### 4. Exponer el webhook localmente con `ngrok` (otra terminal)
+### Ejecutar pruebas automatizadas y validación de sintaxis
 ```bash
-ngrok http 8000
-```
-Luego configurar `https://<tu-dominio-ngrok>/webhook` en Meta Developers → **WhatsApp → Configuración → Webhook** y suscribirse al campo `messages`.
-
-### 5. Ejecutar pruebas automatizadas y validación de sintaxis
-```bash
-.venv/bin/python -m py_compile main.py backend/bot/*.py tests/test_webhook.py
+.venv/bin/python -m py_compile main.py backend/__init__.py backend/bot/*.py tests/test_webhook.py
 .venv/bin/python -m json.tool flow_los_alamos.json > /dev/null
 .venv/bin/python tests/test_webhook.py
 ```
 
-### 6. Probar verificación del webhook vía `curl`
+### Probar la URL de Google Apps Script con `curl`
 ```bash
-curl "http://127.0.0.1:8000/webhook?hub.mode=subscribe&hub.verify_token=TU_VERIFY_TOKEN&hub.challenge=12345"
-```
-
-### 7. Ejemplo de mensaje para probar Caso 2 por WhatsApp
-```text
-📋 Formulario enviado
-• Nombre: Camila Rojas
-• Correo: camila@ejemplo.cl
-• Alojamiento: Cabaña
-• Fechas: 2027-01-15 al 2027-01-18 (3 noches)
-• Adultos: 2 / Niños: 1
-• Notas: con mascota y tinaja
+curl -L -X POST "https://script.google.com/macros/s/TU_ID/exec" \
+  -H "Content-Type: application/json" \
+  -d '{"solicitud":{"origen":"prueba_curl","telefono":"56912345678","nombre":"Camila Rojas","alojamiento":"Cabaña","check_in":"2027-01-15","check_out":"2027-01-18","noches":3,"personas":4,"notas":"con mascota"}}'
 ```
