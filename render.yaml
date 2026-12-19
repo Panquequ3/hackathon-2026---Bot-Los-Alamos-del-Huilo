@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: bot-los-alamos-del-huilo
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_FLOW_ID
+        sync: false
+      - key: WHATSAPP_FLOW_MODE
+        value: draft
+      - key: FLOW_COOLDOWN_SEGUNDOS
+        value: "1800"
+      - key: GOOGLE_SHEETS_WEBHOOK_URL
+        sync: false
+      - key: GOOGLE_SHEETS_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*"

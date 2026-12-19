@@ -46,7 +46,10 @@ async def guardar_en_sheets(solicitud: dict) -> dict | None:
                 print(f"[SHEETS ERROR] Apps Script rechazó la solicitud: {data}")
                 return None
 
-            print(f"[SHEETS OK] Solicitud #{data.get('id')} guardada en Google Sheets")
+            print(
+                f"[SHEETS OK] Solicitud #{data.get('id')} guardada "
+                f"(disponible={data.get('disponible')}, unidad={data.get('unidad_sugerida')!r})"
+            )
             return data
     except Exception as exc:
         print(f"[SHEETS ERROR] Error de conexión con Google Sheets: {exc}")

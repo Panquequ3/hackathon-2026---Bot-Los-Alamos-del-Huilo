@@ -8,16 +8,21 @@ Webhook modular en **FastAPI + httpx + python-dotenv** conectado a **Meta Graph 
 
 ```text
 hackathon-2026---Bot-Los-Alamos-del-Huilo/
-├── main.py                       # Entrypoint FastAPI (rutas HTTP y orquestación)
+├── main.py                       # Entrypoint FastAPI (webhook WhatsApp + servidor de frontend)
+├── render.yaml                   # Blueprint oficial para despliegue en Render
 ├── backend/
 │   ├── __init__.py
 │   └── bot/
 │       ├── __init__.py
-│       ├── config.py             # Variables de entorno y constantes de dominio
+│       ├── config.py             # Variables de entorno, CORS y constantes de dominio
 │       ├── whatsapp.py           # Conexión HTTP con Meta Graph API v27.0
 │       ├── parsers.py            # Funciones puras: Caso 1 (Flow), Caso 2 (texto) y confirmación
 │       ├── state.py              # Idempotencia (msg_id), cooldown anti-flooding y memoria
-│       └── sheets_store.py       # Persistencia async en Google Sheets vía Apps Script
+│       └── sheets_store.py       # Persistencia y disponibilidad en Google Sheets vía Apps Script
+├── frontend/
+│   ├── README.md                 # Guía rápida para enchufar la nueva landing page
+│   ├── formulario_reserva.html   # Formulario web responsive conectado al bot por wa.me
+│   └── assets/                   # Carpeta lista para CSS, JS e imágenes de la futura web
 ├── scripts/
 │   └── google_apps_script.js     # Código para pegar en Google Sheets (Extensiones -> Apps Script)
 ├── tests/
@@ -48,9 +53,14 @@ Recibe eventos de WhatsApp Cloud API y responde siempre `200 {"status": "ok"}` r
 
 Flujo interno de enrutamiento:
 1. **Idempotencia:** ignora reintentos duplicados de Meta usando `msg["id"]`.
-2. **Caso 1B (`type == "interactive"` y `interactive.type == "nfm_reply"`):** parsea `response_json` del WhatsApp Flow (fechas en `YYYY-MM-DD` o timestamp ms/s), agenda el guardado en Google Sheets en segundo plano (`BackgroundTasks`) y responde **1 solo mensaje** consolidado confirmando el resumen.
-3. **Caso 2 (texto estructurado pre-llenado):** detecta formularios enviados como texto **antes** de disparar el Flow (`Nombre`, `Correo`, `Alojamiento`, `Fechas`, `Adultos / Niños` o `Personas`, `Notas`), agenda el guardado en Google Sheets en segundo plano y responde **1 solo mensaje** confirmando recepción.
+2. **Caso 1B (`type == "interactive"` y `interactive.type == "nfm_reply"`):** parsea `response_json` del WhatsApp Flow (fechas en `YYYY-MM-DD` o timestamp ms/s), valida disponibilidad en Google Sheets y responde **1 solo mensaje** consolidado.
+3. **Caso 2 (texto estructurado pre-llenado):** detecta formularios enviados como texto **antes** de disparar el Flow (`Nombre`, `Correo`, `Alojamiento`, `Fechas`, `Adultos / Niños` o `Personas`, `Notas`), valida disponibilidad en Google Sheets y responde **1 solo mensaje**.
 4. **Caso 1A (texto conversacional normal):** evalúa cooldown (`FLOW_COOLDOWN_SEGUNDOS`, con bypass para `"cotizar"`, `"reservar"` o `"menú"`) y envía **1 solo mensaje** interactivo de WhatsApp Flow (`flow_message_version: "3"`, CTA `"Cotizar estadía"`, pantalla `"COTIZACION"`).
+
+### 4. `GET /` y `GET /formulario` — Frontend integrado
+- `GET /`: sirve `frontend/index.html` apenas agreguen la nueva landing page; mientras tanto muestra `frontend/formulario_reserva.html`.
+- `GET /formulario`: sirve siempre el formulario web standalone (`frontend/formulario_reserva.html`).
+- Cualquier archivo estático en `frontend/` (CSS, JS, imágenes en `frontend/assets/`) queda accesible automáticamente en Render.
 
 ---
 

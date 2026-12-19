@@ -136,7 +136,26 @@ async def ejecutar_pruebas_webhook() -> None:
 
     async def fake_guardar_en_sheets(solicitud: dict) -> dict:
         sent_sheets.append(solicitud)
-        return {"ok": True, "id": len(sent_sheets)}
+        idx = len(sent_sheets)
+        if solicitud.get("alojamiento") == "Cabaña" and solicitud.get("check_in") == "2027-04-10":
+            return {
+                "ok": True,
+                "id": idx,
+                "disponible": False,
+                "unidades_disponibles": 0,
+                "unidad_sugerida": "",
+                "motivo": "No hay Cabaña disponible del 2027-04-10 al 2027-04-12.",
+                "alternativas": ["Hospedaje (2 disponibles)", "Camping (2 disponibles)"],
+            }
+        return {
+            "ok": True,
+            "id": idx,
+            "disponible": True,
+            "unidades_disponibles": 2,
+            "unidad_sugerida": "CAB-1 - Cabaña Los Álamos 1",
+            "motivo": "",
+            "alternativas": [],
+        }
 
     whatsapp.enviar_a_meta = fake_enviar_a_meta
     sheets_store.guardar_en_sheets = fake_guardar_en_sheets
@@ -147,9 +166,22 @@ async def ejecutar_pruebas_webhook() -> None:
     try:
         transport = httpx.ASGITransport(app=main.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-            # 1. GET /health
-            r_health = await c.get("/health")
+            # 1. GET /health, GET /, GET /formulario, GET /docs y CORS
+            r_health = await c.get("/health", headers={"Origin": "https://ejemplo.cl"})
             assert r_health.status_code == 200 and r_health.json()["status"] == "ok"
+            assert r_health.headers.get("access-control-allow-origin") == "*"
+
+            r_root = await c.get("/")
+            assert r_root.status_code == 200 and "Los Álamos del Huilo" in r_root.text
+
+            r_form = await c.get("/formulario")
+            assert r_form.status_code == 200 and "Consultar por WhatsApp" in r_form.text
+
+            r_docs = await c.get("/docs")
+            assert r_docs.status_code == 200
+
+            r_openapi = await c.get("/openapi.json")
+            assert r_openapi.status_code == 200 and "/webhook" in r_openapi.json()["paths"]
 
             # 2. Verificación GET /webhook (200 y 403)
             r = await c.get(
@@ -259,6 +291,7 @@ async def ejecutar_pruebas_webhook() -> None:
             assert sent_wa[-1]["type"] == "text"
             body1 = sent_wa[-1]["text"]["body"]
             assert "Camila Rojas" in body1 and "camila@ejemplo.cl" in body1 and "3 noches" in body1
+            assert "CAB-1 - Cabaña Los Álamos 1" in body1 and "$" not in body1
             assert len(sent_sheets) == 1 and sent_sheets[-1]["nombre"] == "Camila Rojas"
 
             # 10. Caso 1B: nfm_reply con timestamps en milisegundos y correo vacío
@@ -307,6 +340,27 @@ async def ejecutar_pruebas_webhook() -> None:
             s3 = sent_sheets[-1]
             assert s3["origen"] == "texto_estructurado" and s3["nombre"] == "Ana Torres"
             assert s3["correo"] == "ana@ejemplo.cl" and s3["personas"] == 4 and s3["noches"] == 3
+
+            # 12. Caso 2 sin disponibilidad de cabañas -> avisa que no hay cupo + sugiere alternativas
+            txt_no_disp = (
+                "📋 Formulario enviado\n"
+                "• Nombre: Pedro Soto\n"
+                "• Alojamiento: Cabaña\n"
+                "• Fechas: 2027-04-10 al 2027-04-12 (2 noches)\n"
+                "• Personas: 4"
+            )
+            r = await c.post(
+                "/webhook",
+                json=_make_webhook(
+                    {"id": "m7", "from": "56944444444", "type": "text", "text": {"body": txt_no_disp}}
+                ),
+            )
+            assert r.status_code == 200 and len(sent_wa) == 6
+            body_no_disp = sent_wa[-1]["text"]["body"]
+            assert "Pedro Soto" in body_no_disp
+            assert "No hay Cabaña disponible" in body_no_disp
+            assert "Hospedaje (2 disponibles)" in body_no_disp
+            assert "$" not in body_no_disp
     finally:
         whatsapp.enviar_a_meta = original_enviar
         sheets_store.guardar_en_sheets = original_sheets
@@ -320,4 +374,4 @@ if __name__ == "__main__":
     validar_flow_json()
     asyncio.run(ejecutar_pruebas_sheets_store())
     asyncio.run(ejecutar_pruebas_webhook())
-    print("ALL 13 AUTOMATED TESTS PASSED!")
+    print("ALL 15 AUTOMATED TESTS PASSED!")

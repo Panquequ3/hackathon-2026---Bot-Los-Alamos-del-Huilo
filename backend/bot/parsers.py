@@ -285,19 +285,47 @@ def parsear_formulario_texto(texto: str, telefono: str, msg_id: str) -> dict | N
     }
 
 
-def formatear_confirmacion(solicitud: dict) -> str:
-    """Construye 1 único mensaje consolidado confirmando la solicitud recibida.
+def formatear_confirmacion(solicitud: dict, disponibilidad: dict | None = None) -> str:
+    """Construye 1 único mensaje consolidado confirmando la solicitud y su disponibilidad.
 
     Args:
         solicitud: Diccionario generado por `parsear_respuesta_flow` o `parsear_formulario_texto`.
+        disponibilidad: Respuesta opcional de Google Sheets Apps Script con
+            `id`, `disponible` (`True`/`False`/`None`), `unidad_sugerida`,
+            `motivo` y `alternativas`.
 
     Returns:
         Texto formateado en Markdown de WhatsApp listo para enviar en una burbuja.
     """
+    nombre = solicitud.get("nombre")
+    alojamiento = solicitud.get("alojamiento") or "alojamiento"
+    disp_flag = disponibilidad.get("disponible") if isinstance(disponibilidad, dict) else None
+    sol_id = disponibilidad.get("id") if isinstance(disponibilidad, dict) else None
+    ref_id = f" (#{sol_id})" if sol_id else ""
+
+    if disp_flag is False:
+        saludo = (
+            f"¡Hola, *{nombre}*! Revisamos disponibilidad en *Los Álamos del Huilo*{ref_id}:\n"
+            if nombre
+            else f"¡Hola! Revisamos disponibilidad en *Los Álamos del Huilo*{ref_id}:\n"
+        )
+        motivo = disponibilidad.get("motivo") or f"Lamentablemente no tenemos *{alojamiento}* disponible para esas fechas."
+        lineas = [saludo, f"❌ {motivo}"]
+
+        alternativas = disponibilidad.get("alternativas") or []
+        if alternativas:
+            lineas.append(f"\n✅ *Alternativas disponibles en esas fechas:* {', '.join(alternativas)}")
+
+        lineas.append(
+            "\nSi deseas, puedes escribirnos *otras fechas* o responder *cotizar* para consultar otra opción. "
+            "De todas formas dejamos registrada tu solicitud para que nuestra encargada pueda ayudarte."
+        )
+        return "\n".join(lineas)
+
     saludo = (
-        f"¡Gracias, *{solicitud['nombre']}*! Recibimos tu solicitud en *Los Álamos del Huilo*:\n"
-        if solicitud.get("nombre")
-        else "¡Gracias! Recibimos tu solicitud en *Los Álamos del Huilo*:\n"
+        f"¡Gracias, *{nombre}*! Recibimos tu solicitud{ref_id} en *Los Álamos del Huilo*:\n"
+        if nombre
+        else f"¡Gracias! Recibimos tu solicitud{ref_id} en *Los Álamos del Huilo*:\n"
     )
     lineas = [saludo]
 
@@ -329,5 +357,15 @@ def formatear_confirmacion(solicitud: dict) -> str:
             "\n⚠️ Nota: revisaremos las fechas ingresadas ya que el check-out debe ser posterior al check-in."
         )
 
-    lineas.append("\nNuestra encargada revisará disponibilidad y te responderá a la brevedad con la tarifa.")
+    if disp_flag is True:
+        unidad = disponibilidad.get("unidad_sugerida")
+        detalle_disp = "✅ *¡Buenas noticias!* Tenemos disponibilidad para tus fechas"
+        if unidad:
+            detalle_disp += f" ({unidad})"
+        detalle_disp += "."
+        lineas.append(f"\n{detalle_disp}")
+        lineas.append("Nuestra encargada se pondrá en contacto a la brevedad para confirmar tu reserva.")
+    else:
+        lineas.append("\nNuestra encargada revisará disponibilidad y te responderá a la brevedad.")
+
     return "\n".join(lineas)

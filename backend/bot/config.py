@@ -24,6 +24,13 @@ FLOW_COOLDOWN_SEGUNDOS: int = int(os.getenv("FLOW_COOLDOWN_SEGUNDOS", "1800"))
 GOOGLE_SHEETS_WEBHOOK_URL: str = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
 GOOGLE_SHEETS_SECRET: str = os.getenv("GOOGLE_SHEETS_SECRET", "").strip()
 
+CORS_ORIGINS_RAW: str = os.getenv("CORS_ORIGINS", "*").strip()
+CORS_ORIGINS: list[str] = (
+    ["*"]
+    if not CORS_ORIGINS_RAW or CORS_ORIGINS_RAW == "*"
+    else [o.strip() for o in CORS_ORIGINS_RAW.split(",") if o.strip()]
+)
+
 GRAPH_API_VERSION: str = "v27.0"
 API_URL: str = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{PHONE_NUMBER_ID}/messages"
 

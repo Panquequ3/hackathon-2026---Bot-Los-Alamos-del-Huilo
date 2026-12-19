@@ -15,8 +15,16 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Generated Excel exports
+# Frontend build artifacts (for future frontend)
+node_modules/
+dist/
+build/
+.vite/
+*.log
+
+# Local spreadsheets and Office lock files
 *.xlsx
+~$*
 
 # OS / Editor files
 .DS_Store
