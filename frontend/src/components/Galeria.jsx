@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { revelar } from '../animaciones'
 import './Galeria.css'
 
@@ -8,10 +8,17 @@ export default function Galeria({ room }) {
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(false)
   const dialog = useRef(null)
+  const thumbs = useRef(null)
   const stage = useRef(null)
   const start = useRef(null)
   const count = room.fotos.length
   const [id, alt] = room.fotos[index]
+
+  useEffect(() => {
+    const row = thumbs.current
+    const active = row.children[index]
+    row.scrollTo({ left: active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2 })
+  }, [index])
 
   function select(next) {
     setZoom(false)
@@ -63,13 +70,16 @@ export default function Galeria({ room }) {
       </button>
       <button className="arrow" aria-label="Foto siguiente" onClick={() => select(index + 1)} />
     </div>
-    <div className="thumbs">
+    <aside>
+      <span aria-live="polite">{index + 1} / {count} · {alt}</span>
+      {room.detalle && <span>{room.detalle}</span>}
+    </aside>
+    <div className="thumbs" ref={thumbs}>
       {room.fotos.map(([num, label], i) =>
         <button key={num} aria-current={i === index} aria-label={'Ver foto: ' + label} onClick={() => select(i)}>
           <img src={typeof num === "string" ? foto("miniaturas/" + num) : foto(num)} alt="" loading="lazy" />
         </button>)}
     </div>
-    <aside><span aria-live="polite">{index + 1} / {count} · {alt}</span><span>{room.detalle}</span></aside>
     <dialog ref={dialog} className="viewer" aria-label={(room.etiqueta || room.nombre)} onClose={() => setZoom(false)}
       onClick={event => {
         if (!event.target.closest("button")) dialog.current.close()
@@ -87,9 +97,9 @@ export default function Galeria({ room }) {
         </button>
       </div>
       <div className="viewer-nav">
-        <button aria-label="Foto anterior" onClick={() => select(index - 1)}>‹</button>
+        <button aria-label="Foto anterior" onClick={() => select(index - 1)} />
         <span aria-live="polite">{index + 1} / {count} · {alt}</span>
-        <button aria-label="Foto siguiente" onClick={() => select(index + 1)}>›</button>
+        <button aria-label="Foto siguiente" onClick={() => select(index + 1)} />
       </div>
     </dialog>
   </div>

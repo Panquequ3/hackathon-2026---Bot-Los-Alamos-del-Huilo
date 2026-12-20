@@ -20,9 +20,7 @@ export function animarPagina() {
   const script = document.getElementById('gsap')
   const lines = document.querySelectorAll('.headline > span, .headline h1 span, .headline div')
   const post = document.querySelector(".cover .post")
-  const hint = document.querySelector('.scroll-hint')
-  const cartel = document.querySelector('.cartel-redes')
-  let cancelado = false
+  const hint = document.querySelector('.cover .scroll-hint')
   function updateHint() {
     hint.classList.toggle('visible', window.scrollY < 32)
   }
@@ -32,14 +30,6 @@ export function animarPagina() {
     window.addEventListener('scroll', updateHint, { passive: true })
   }
   const vieneDesdeWhatsApp = new URLSearchParams(location.search).has('t')
-  function finalizarPortada() {
-    enableHint()
-    // Esperar también la invitación a deslizar, incluso si el scroll la interrumpe.
-    const animaciones = hint?.getAnimations?.({ subtree: true }) ?? []
-    Promise.allSettled(animaciones.map(animacion => animacion.finished)).then(() => {
-      if (!cancelado) cartel?.classList.remove('esperando')
-    })
-  }
   const pause = 0.8
   let timer, intro, postAnimation
   function start() {
@@ -49,7 +39,6 @@ export function animarPagina() {
     const pending = root.classList.contains('entering')
     root.classList.remove('entering')
     if (!pending || reduced() || !lines.length || location.hash || vieneDesdeWhatsApp || scrollY > 30) return enableHint()
-    cartel?.classList.add('esperando')
     if (window.gsap) {
       intro = window.gsap.timeline()
       intro.fromTo(lines, { opacity: 0, y: 16 }, {
@@ -60,7 +49,7 @@ export function animarPagina() {
         autoAlpha: 1, y: 0, duration: 1, ease: 'power2.out',
         clearProps: 'opacity,visibility,transform'
       }, '+=' + pause)
-      intro.call(finalizarPortada)
+      intro.call(enableHint)
     } else {
       // La alternativa sin GSAP sigue el mismo ritmo.
       lines.forEach((line, i) => revelar(line, 16, 0.8, i * 1.3))
@@ -71,8 +60,8 @@ export function animarPagina() {
         delay: ((lines.length - 1) * 1.3 + 0.8 + pause) * 1000,
         duration: 1000, fill: 'backwards', easing: 'cubic-bezier(.2,.7,.3,1)'
       })
-      if (postAnimation) postAnimation.onfinish = finalizarPortada
-      else finalizarPortada()
+      if (postAnimation) postAnimation.onfinish = enableHint
+      else enableHint()
     }
   }
   if (window.gsap || !lines.length || reduced() || location.hash || vieneDesdeWhatsApp) start()
@@ -89,14 +78,12 @@ export function animarPagina() {
       revelar(entry.target)
     }
   })
-  document.querySelectorAll('#historia h2, .board, .presentacion, #alojamientos h2, #tarifas h2, .room h2, .room h1, .ficha, #neltume h2, footer h2')
+  document.querySelectorAll('#historia h2, .board, .presentacion, #alojamientos h2, #tarifas h2, .room h2, section.ficha, #neltume h2, footer h2')
     .forEach(el => observer.observe(el))
   return () => {
     clearTimeout(timer)
     script?.removeEventListener('load', start)
     script?.removeEventListener('error', start)
-    cancelado = true
-    cartel?.classList.remove('esperando')
     intro?.revert()
     postAnimation?.cancel()
     window.removeEventListener('scroll', updateHint)
@@ -112,10 +99,11 @@ export function deslizarLetrero(event) {
   if (!section) return
   event.preventDefault()
 
+  const esFicha = section.matches('details.opcion')
   const start = scrollY
-  const top = section.getBoundingClientRect().top + start - document.querySelector('header').offsetHeight
+  const top = section.getBoundingClientRect().top + start - document.querySelector('header').offsetHeight - (esFicha ? 12 : 0)
   const end = Math.min(top, document.documentElement.scrollHeight - innerHeight)
-  const ease = window.gsap?.parseEase('power1.inOut') ?? (t => t * t * (3 - 2 * t))
+  const ease = esFicha ? t => 1 - (1 - t) ** 3 : window.gsap?.parseEase('power1.inOut') ?? (t => t * t * (3 - 2 * t))
   const began = performance.now()
   const controller = new AbortController()
   let frame
@@ -133,8 +121,9 @@ export function deslizarLetrero(event) {
     if (progress < 1) frame = requestAnimationFrame(tick)
     else {
       stop()
-      section.tabIndex = -1
-      section.focus({ preventScroll: true })
+      const destino = esFicha ? section.querySelector('summary') : section
+      if (!esFicha) destino.tabIndex = -1
+      destino.focus({ preventScroll: true })
     }
   }
   frame = requestAnimationFrame(tick)
@@ -142,6 +131,7 @@ export function deslizarLetrero(event) {
 
 // Desplaza solo el fondo. Los extremos del recorrido coinciden con el margen de la foto.
 export function iniciarParallax() {
+  const portada = document.querySelector('.cover')
   const fondos = [...document.querySelectorAll('.paisaje')]
   const preferencia = matchMedia('(prefers-reduced-motion: reduce)')
   let frame = null
@@ -149,7 +139,11 @@ export function iniciarParallax() {
   function actualizar() {
     frame = null
     const alto = window.innerHeight
+    const inicio = portada?.getBoundingClientRect()
     const posiciones = fondos.map(fondo => fondo.getBoundingClientRect())
+    if (inicio && inicio.bottom >= 0) {
+      portada.style.setProperty('--desplazamiento-portada', Math.max(0, -inicio.top * 0.32) + 'px')
+    }
     posiciones.forEach(({ top, bottom, height }, i) => {
       if (bottom < 0 || top > alto) return
       const avance = (alto - top - bottom) / (alto + height)

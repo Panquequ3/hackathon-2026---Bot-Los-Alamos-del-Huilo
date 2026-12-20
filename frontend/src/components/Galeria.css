@@ -2,13 +2,15 @@
 .album button.photo:not(.arrow){display:block;position:relative;width:100%;overflow:hidden;cursor:zoom-in;touch-action:pan-y pinch-zoom}
 .photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#392820}
 .photo span{position:absolute;right:12px;bottom:12px;padding:.45em .85em;border-radius:24px;background:#261914d9;color:white;font-size:16px}
-.thumbs{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 2%;margin:1rem 0}
-.thumbs button{width:min(18%,102px);opacity:.72}
+.thumbs{position:relative;display:flex;gap:2%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:6px;margin:.65rem 0 1rem}
+.thumbs button{flex:0 0 min(18%,102px);min-width:0;opacity:.72}
+.thumbs button:first-child{margin-left:auto}
+.thumbs button:last-child{margin-right:auto}
 .thumbs img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:3px}
 .thumbs button:hover,.thumbs button[aria-current=true]{opacity:1}
 .thumbs button[aria-current=true]{outline:2px solid var(--red);outline-offset:3px}
 .album aside{gap:1em;font-size:clamp(14px,1.25vw,18px);letter-spacing:0;line-height:1.4;text-transform:none}
-.album aside span:last-child{white-space:nowrap}
+.album aside span + span{white-space:nowrap}
 html:has(.viewer[open]){overflow:hidden}
 .viewer{background:#160f0bf5;color:white;border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:12px;overflow:hidden}
 .viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px}
@@ -18,7 +20,8 @@ html:has(.viewer[open]){overflow:hidden}
 .viewer-nav{text-align:center;font-size:clamp(15px,2vw,20px)}
 .viewer-nav span{width:min(60vw,550px)}
 .album .viewer-nav button,.album .viewer-tools button{min-width:46px;min-height:46px;background:#ffffff19;border-radius:30px;color:var(--gold)}
-.album .viewer-nav button{font:32px/1 Arial}
+.album .viewer-nav button{width:clamp(64px,12vw,120px);background:url(/assets/flecha.webp) center/contain no-repeat}
+.viewer-nav button:first-child{transform:scaleX(-1)}
 .album .viewer-tools button{padding:0 16px;font-size:16px}
 .album .viewer button:hover{color:white}
 .viewer-stage{container-type:size;overflow:auto;display:flex;min-width:0;overscroll-behavior:contain}
@@ -28,6 +31,7 @@ html:has(.viewer[open]){overflow:hidden}
 .viewer-stage .zoomed img{width:min(200cqw,calc(200cqh * var(--ratio,1)))}
 @media(prefers-reduced-motion:no-preference){
   .photo img,.viewer-stage img{animation:album-in .36s ease-out}
+  .thumbs{scroll-behavior:smooth}
   .thumbs button{transition:opacity .2s}
   @keyframes album-in{from{opacity:.35;transform:translateY(5px)}}
 }

@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { consulta, enviarReservaDirecta, hoy, noches, resolverApiBaseUrl, siguiente, tipos } from '../reserva'
 import './Reserva.css'
-
-const iconos = {
-  cabanas: "M2 13 16 2l14 11M6 11v16h20V11M13 27V16h6v11M22 7V3h4v7M6 15h4m-4 4h4m12-4h4m-4 4h4",
-  hostal: "M3 27V6m0 17h26v4M3 18h26v5M6 15v-4h6v4zM15 18V9h9q5 0 5 5v4",
-  camping: "M3 27 19 3m10 24L13 3M2 27h28M11 27l5-10 5 10"
-}
+import Icono from './Icono'
 
 function Contador({ label, valor, cambiar, min, max }) {
   return <div role="group" aria-label={label}>
@@ -127,7 +122,6 @@ export default function Reserva({ tipo, elegir }) {
 
   return <form className="reserva" onSubmit={abrir} onChange={() => setAviso('')} aria-labelledby="consulta">
     <div className="intro-reserva">
-      <span>Neltume · Región de Los Ríos</span>
       <h2 id="consulta">Consulta tu estadía</h2>
       <p>Cuéntanos cuándo vienes y cuántos son. Te confirmaremos la disponibilidad por WhatsApp.</p>
     </div>
@@ -137,7 +131,7 @@ export default function Reserva({ tipo, elegir }) {
         <div className="tipos">
           {Object.entries(tipos).map(([id, item]) => <label key={id}>
             <input type="radio" name="tipo" value={id} checked={tipo === id} required onChange={() => elegir(id)} />
-            <span><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconos[id]} /></svg>{item.nombre}</span>
+            <span><Icono id={id} />{item.nombre}</span>
           </label>)}
         </div>
       </fieldset>

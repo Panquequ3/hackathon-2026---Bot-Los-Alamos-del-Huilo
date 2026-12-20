@@ -39,17 +39,21 @@ test('Precios de temporada baja y alta en el resumen y las fichas', () => {
       ['10 personas',135000,150000],['13 personas',175000,195000],
       ['2 personas',50000,60000],['2 personas',50000,60000]],
     hostal: [['2 personas',55000,60000],['3 personas',70000,80000],['2 personas',55000,60000]],
-    camping: [['Adulto',10000,10000],['Niños de 3 a 10 años',5000,5000]]
+    camping: [['Adulto',10000],['Niños de 3 a 10 años',5000]]
   }
   function prices(html) {
-    return [...html.matchAll(/<th scope="row">([^<]+)<\/th><td>\$([\d.]+)<\/td><td>\$([\d.]+)<\/td>/g)]
-      .map(([,name,low,high]) => [name,Number(low.replaceAll('.','')),Number(high.replaceAll('.',''))])
+    return [...html.matchAll(/<th scope="row">([^<]+)<\/th><td>\$([\d.]+)<\/td>(?:<td>\$([\d.]+)<\/td>)?/g)]
+      .map(([,name,low,high]) => [name,...[low,high].filter(Boolean).map(value => Number(value.replaceAll('.','')))])
   }
+  assert.doesNotMatch(read('dist/index.html'), /15 de diciembre|15 de marzo/i)
   assert.deepEqual(prices(read('dist/index.html')),Object.values(expected).flat())
   for (const [key, rows] of Object.entries(expected)) {
     const html = read('dist/' + key + '/index.html')
     assert.deepEqual(prices(html), rows)
-    assert.equal(html.includes('16 de enero'), key === 'camping')
+    for (const etiqueta of ['Temporada baja', 'Temporada alta']) {
+      assert.equal(html.includes(etiqueta), key !== 'camping')
+    }
+    assert.doesNotMatch(html, /15 de diciembre|15 de marzo/i)
     for (const item of data.alojamientos[key].opciones) {
       assert.ok(html.includes(item.nombre) && item.textos.every(t => html.includes(t)))
     }
@@ -81,7 +85,7 @@ test('Los cuatro letreros apuntan a secciones de inicio y se conservan las pági
   const post = html.match(/<nav class="post"[^>]*>(.*?)<\/nav>/s)[1]
   for (const id of ['cabanas', 'camping', 'hostal', 'contacto']) {
     assert.ok(post.includes('href="#' + id + '"'))
-    if (id !== 'contacto') assert.ok(html.includes('href="/' + id + '/"'))
+    if (id !== "contacto") assert.ok(existsSync("dist/" + id + "/index.html"))
   }
 })
 
@@ -90,7 +94,7 @@ test('Las galerías tienen miniaturas y visor accesible en todas las rutas', () 
     for (const path of ['dist/index.html', 'dist/' + key + '/index.html']) {
       const html = read(path)
       const fotos = room.fotos ?? room.opciones.flatMap(opcion => opcion.fotos)
-      const galerias = !room.fotos && path !== 'dist/index.html'
+      const galerias = !room.fotos
         ? room.opciones.map(opcion => opcion.nombre) : [room.etiqueta]
       for (const titulo of galerias) {
         assert.ok(html.includes('<dialog class="viewer" aria-label="' + titulo + '"'))
@@ -136,4 +140,44 @@ test('Camino B apunta al backend de Render por defecto y respeta VITE_API_URL', 
   assert.equal(DEFAULT_API_BASE_URL, 'https://hackathon-2026-los-alamos-del-huilo.onrender.com')
   assert.equal(resolverApiBaseUrl(''), DEFAULT_API_BASE_URL)
   assert.equal(resolverApiBaseUrl('https://mi-backend.onrender.com/'), 'https://mi-backend.onrender.com')
+})
+
+test('Los cuatro panoramas abren rutas distintas desde Los Álamos', () => {
+  const html = read('dist/index.html')
+  const destinos = new Set()
+  for (const [, href] of html.matchAll(/href="(https:\/\/www\.google\.com\/maps\/dir\/\?[^"]+)"/g)) {
+    const params = new URL(href.replaceAll('&amp;', '&')).searchParams
+    assert.equal(params.get('origin'), '-39.8515912,-71.9305132')
+    assert.ok(params.get('destination'))
+    destinos.add(params.get('destination'))
+  }
+  assert.equal(destinos.size, 4)
+})
+
+test('Inicio muestra las fichas antes de las tarifas y abre solo la primera', () => {
+  const html = read('dist/index.html')
+  const [inicio, tarifas] = html.split('<section id="tarifas">')
+  assert.ok(tarifas)
+  const opciones = Object.values(data.alojamientos).flatMap(room => room.opciones)
+  const fichas = [...inicio.matchAll(/<details class="opcion"([^>]*)><summary>(.*?)<\/summary>(.*?)<\/details>/gs)]
+  assert.equal(fichas.length, opciones.length)
+  fichas.forEach(([, atributos, nombre, contenido], index) => {
+    assert.equal(atributos.includes('open'), index === 0)
+    assert.equal(nombre, opciones[index].nombre)
+    assert.ok(opciones[index].textos.every(texto => contenido.includes(texto)))
+    assert.doesNotMatch(contenido, /<table/)
+  })
+})
+
+test('Cada tarifa enlaza a su propia ficha en el inicio', () => {
+  const [inicio, tarifas] = read('dist/index.html').split('<section id="tarifas">')
+  const opciones = Object.values(data.alojamientos).flatMap(room => room.opciones)
+  const enlaces = [...tarifas.matchAll(/<a href="#([^"]+)">(.+?)<\/a>/gs)]
+  assert.equal(enlaces.length, opciones.length)
+  assert.equal(new Set(enlaces.map(([, id]) => id)).size, opciones.length)
+  for (const [, id, texto] of enlaces) {
+    const opcion = opciones.find(item => item.id === id)
+    assert.ok(opcion && texto.includes(opcion.nombre))
+    assert.ok(inicio.includes('<details class="opcion" id="' + id + '"'))
+  }
 })

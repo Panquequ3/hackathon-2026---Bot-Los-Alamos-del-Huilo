@@ -10,6 +10,8 @@ const enlaces = [
 export default function Encabezado({ detalle, logo }) {
   const inicio = detalle ? 'alojamientos' : 'historia'
   const [actual, cambiar] = useState(inicio)
+  const [abierto, abrir] = useState(false)
+  const boton = useRef(null)
   const marca = useRef(null)
   const header = useRef(null)
 
@@ -65,9 +67,40 @@ export default function Encabezado({ detalle, logo }) {
     }
   }, [inicio])
 
-  return <header ref={header}>
+  useEffect(() => {
+    if (!abierto) return
+    function cerrarFuera(event) {
+      if (!header.current.contains(event.target)) abrir(false)
+    }
+    function escapar(event) {
+      if (event.key === 'Escape') {
+        abrir(false)
+        boton.current.focus()
+      }
+    }
+    document.addEventListener('pointerdown', cerrarFuera)
+    document.addEventListener('focusin', cerrarFuera)
+    document.addEventListener('keydown', escapar)
+    return () => {
+      document.removeEventListener('pointerdown', cerrarFuera)
+      document.removeEventListener('focusin', cerrarFuera)
+      document.removeEventListener('keydown', escapar)
+    }
+  }, [abierto])
+
+  return <header ref={header} onClick={event => {
+    if (event.target.closest('a')) abrir(false)
+  }}>
     <span ref={marca}><a href="/#inicio">{logo}</a></span>
-    <nav aria-label="Secciones">
+    <a className="reservar-movil" href="#contacto">Reservar</a>
+    <button ref={boton} type="button" className="menu-movil" aria-controls="secciones"
+      aria-expanded={abierto} onClick={() => abrir(!abierto)}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d={abierto ? 'M5 5l14 14M19 5 5 19' : 'M3 5h18M3 12h18M3 19h18'} />
+      </svg>
+      {abierto ? 'Cerrar' : 'Menú'}
+    </button>
+    <nav id="secciones" aria-label="Secciones">
       {enlaces.map(([id, nombre, href]) =>
         <a key={id} href={href} aria-current={actual === id ? 'location' : undefined}>{nombre}</a>
       )}
