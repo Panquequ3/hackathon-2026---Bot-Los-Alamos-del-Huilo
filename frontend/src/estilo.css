@@ -1,4 +1,7 @@
 *{box-sizing:border-box}
+@media (any-pointer:coarse){
+  a,button,summary,label,input:is([type=button],[type=submit],[type=reset]),[role=button]{-webkit-tap-highlight-color:transparent}
+}
 :root{--gold:#ffe688;--red:#ac3729;--blue:#24799c;scroll-padding-top:80px}
 @media (prefers-reduced-motion: no-preference){
   html{scroll-behavior:smooth}
@@ -32,16 +35,23 @@ h2,.room h1{font:500 clamp(48px,8.6vw,150px)/1 Arial,sans-serif;letter-spacing:-
 .headline h1{font:bold 7.37vw/1.02 Arial,sans-serif;letter-spacing:-.06em;color:var(--gold);white-space:nowrap;transform:scaleX(.92);transform-origin:left;text-shadow:none}
 .brand{position:absolute;bottom:7%;left:5%}
 .brand{width:clamp(78px,9vw,145px);aspect-ratio:118/87}
-.post{position:absolute;bottom:-2%;height:min(64%,43vw);aspect-ratio:68/573;left:46%}
-.post:after{content:"";position:absolute;inset:0;background:url(/assets/palo_letrero_inicio.png) center/contain no-repeat;pointer-events:none}
-.post > a{position:absolute;left:53%;width:482%;transition:filter .25s}
-.post a:hover,.post a:focus-visible{filter:hue-rotate(22deg) saturate(1.35) brightness(1.2)}
+.post{position:absolute;bottom:-2%;height:min(64%,43vw);aspect-ratio:705/573;left:50%;translate:-50% 0}
+.post:after{content:"";position:absolute;inset:0 auto 0 42.13%;width:9.65%;background:url(/assets/palo_letrero_inicio.png) center/contain no-repeat;pointer-events:none}
+.post > a{position:absolute;transform-origin:left center;transition:transform .18s ease-out,filter .18s ease-out}
+.post :is(.camping,.networks){transform-origin:right center}
+.post a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(hover:hover){
+  .post a:hover{transform:scale(1.06);filter:drop-shadow(0 5px 4px #26130866)}
+}
+.post a:active{transform:translateY(2px) scale(.99);filter:drop-shadow(0 1px 1px #26130880);transition-duration:70ms}
 .post img{display:block;width:100%}
-.post .cabanas{top:1%;left:38%}
-.post .camping{top:19%;left:auto;right:65%}
-.post .hostal{top:27%;left:46%;width:413%}
-.post .contact{bottom:15%;width:378%;left:80%}
-header,header nav,.other,#alojamientos div{display:flex;align-items:center;justify-content:space-between}
+/* Coordenadas del menú original de 705 × 573 px */
+.post .cabanas{top:.87%;left:45.96%;width:44.26%}
+.post .camping{top:18.15%;left:0;width:44.11%}
+.post .hostal{top:25.31%;left:47.38%;width:39.86%}
+.post .networks{top:56.54%;left:3.26%;width:42.7%}
+.post .booking{top:64.4%;left:49.79%;width:50.21%}
+header,header nav,.other{display:flex;align-items:center;justify-content:space-between}
 .menu-movil,.reservar-movil{display:none}
 header{position:sticky;top:0;z-index:3;background:#af5143;color:white;padding:0 5%;height:80px}
 header > span > a{display:block;transform-origin:top center}
@@ -56,9 +66,33 @@ header nav a[aria-current="location"]:before{opacity:1}
 #historia::before{background:url(/assets/20.webp) center/cover}
 #historia{padding:5vw 5vw 0;overflow:hidden}
 #historia h2,#alojamientos h2,#neltume h2,footer h2{color:#fff18b;text-shadow:0 2px 12px #23180055}
-#alojamientos{margin:10vw 2vw 4vw;border-radius:21vw;padding:11vw 8vw 7vw;color:white;min-height:80vw;display:flex;flex-direction:column}
-#alojamientos p{font:3.2vw Arial;margin-top:.5em}
-#alojamientos div{margin-top:auto;justify-content:center;gap:4vw;font-size:3vw}
+#alojamientos{
+  background:#164666;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  gap:8rem;
+  min-height:clamp(390px,38vw,580px);
+  padding:clamp(42px,5vw,76px) 5%;
+  text-align:center;
+}
+#alojamientos::before{
+  background:linear-gradient(#092d4bcc,transparent 48%,#082c42a6),url(/assets/4.webp) center 44%/cover;
+}
+#alojamientos h2{text-wrap:balance}
+#alojamientos nav{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,32px)}
+#alojamientos .cta{
+  padding:.55em 1.6em;
+  font-size:clamp(19px,1.6vw,24px);
+  box-shadow:0 4px 8px #20120655;
+}
+#alojamientos .cta:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+  #alojamientos .cta{transition:transform .18s ease-out}
+  #alojamientos .cta:hover{transform:scale(1.05);text-decoration:none}
+  #alojamientos .cta:active{transform:translateY(2px)}
+}
 .room{padding:6vw 3vw}
 .room:nth-child(even){background:#f8f0e3}
 article{width:min(68vw,940px);margin:6vw auto 0}
@@ -68,7 +102,7 @@ aside{display:flex;justify-content:space-between;margin-top:.45em}
 .gallery{position:relative}
 .gallery .arrow{position:absolute;top:44%;width:19%;height:12%;left:103%;background:url(/assets/flecha.webp) center/contain no-repeat;border:0;cursor:pointer}
 .gallery .arrow:first-child{left:auto;right:103%;transform:scaleX(-1)}
-.cta{display:inline-block;padding:.65em 1.5em;background:var(--red);color:white;border-radius:3px}
+.cta{display:inline-block;padding:.65em 1.5em;background:var(--red) url(/assets/boton_base.png) center/100% 100% no-repeat;color:white;border-radius:3px}
 .other{padding:4vw 12vw;font-size:clamp(16px,3vw,42px);color:var(--blue)}
 #neltume,footer{padding:9vw 7vw;color:white}
 footer{text-align:center;background:#974536}
@@ -89,7 +123,7 @@ footer .redes svg{width:22px;height:22px}
 .cover::after{background-position:37% center}
 .headline{left:4%;width:92%;font-size:4vw}
 .headline h1{white-space:normal;font-size:13vw;transform:none;text-align:center;margin:.15em 0}
-.post{height:auto;width:min(9vw,6.5svh);bottom:-1%;left:45%}
+.post{height:auto;width:min(89vw,67svh);bottom:-1%}
 .brand{bottom:5%;left:7%}
 }
 @media(max-width:760px){
@@ -119,9 +153,7 @@ header nav a:is([aria-current],:hover,:focus-visible){background:#f5e5cb;color:#
 }
 #historia{padding-top:9vw}
 #historia::before{background-position:65% center}
-#alojamientos{padding:12vw 7vw;min-height:120vw}
-#alojamientos p{font-size:5vw}
-#alojamientos div{font-size:4.5vw;gap:3vw}
+#alojamientos nav{grid-template-columns:1fr;width:min(100%,230px)}
 .room{padding:12vw 5vw}
 article{width:100%}
 .gallery{margin-bottom:54px}
@@ -175,17 +207,12 @@ thead{background:#236883;color:white}
 }
 .grupo small{display:inline-block;color:#583f34;font-weight:400;margin-left:.4em}
 @media(max-width:600px){
-  table{font-size:clamp(13px,3.8vw,17px)}
-  th,td{padding:.7em .25em}
-  th:first-child{width:34%}
-  .grupo small{display:block;margin:0}
   .presentacion,#tarifas{width:90%;margin:12vw auto}
   .room h1{font-size:11vw}
 }
 
 .headline span{display:block}
 .entering .headline>span,.entering .headline h1 span,.entering .headline div{opacity:0}
-#alojamientos::before{background:linear-gradient(#00548977,transparent 55%,#001e30bc),url(/assets/4.webp) center/cover}
 .board{display:block;width:min(50vw,535px);margin:1rem 0 -5rem}
 #historia details{position:absolute;bottom:1rem;right:5%;background:#fffcf6;color:#552e1f;padding:.55rem 1rem;border-radius:5px;font-size:1rem;max-width:min(90%,440px)}
 #historia summary{cursor:pointer}
@@ -194,7 +221,7 @@ thead{background:#236883;color:white}
   body{font-size:clamp(17px,1.3vw,19px)}
   .headline{width:min(80%,995px);left:50%;transform:translateX(-50%);font-size:min(2vw,26px);top:9%}
   .headline h1{font-size:min(7.15vw,95px)}
-  .post{height:min(62%,42vw,590px)}
+  .post{height:min(62%,42vw,590px);width:auto}
   .brand{width:min(8vw,110px)}
   header{height:68px;padding-inline:max(5%,(100% - 1180px)/2)}
   header img{width:84px}
@@ -203,8 +230,7 @@ thead{background:#236883;color:white}
   h2,.room h1{font-size:clamp(46px,5.2vw,76px)}
   h3{font-size:clamp(30px,3.2vw,46px)}
   #historia{padding:48px max(6%,(100% - 1140px)/2) 0}
-  #alojamientos{width:min(90%,1080px);margin:48px auto;min-height:clamp(420px,55vw,610px);border-radius:min(12vw,155px);padding:clamp(48px,6vw,84px)}
-  #alojamientos p,#alojamientos div,.other{font-size:clamp(21px,2vw,28px)}
+  .other{font-size:clamp(21px,2vw,28px)}
   .room{padding:52px max(5%,(100% - 1110px)/2)}
   article{width:min(65vw,700px);margin:32px auto 0}
   .gallery .arrow{width:14%}
@@ -218,11 +244,10 @@ thead{background:#236883;color:white}
   .board{width:min(100%,470px);margin:12vw auto -2rem}
   #historia details{font-size:14px}
   .headline{width:86%;left:7%}
-  .post{width:min(8.5vw,6.5svh)}
-  .post .contact{bottom:14%}
 }
 @media(prefers-reduced-motion:reduce){
-  .post a{transition:none}
+  .post a:is(:hover,:active){transform:none}
+  .post > a{transition:none}
   .entering .headline *{opacity:1!important}
 }
 
@@ -239,7 +264,7 @@ thead{background:#236883;color:white}
 .scroll-hint.visible{visibility:visible;opacity:1}
 .scroll-hint:hover{text-decoration:none;color:var(--gold)}
 @media(max-width:900px),(max-aspect-ratio:1/1){
-  .scroll-hint{left:6%;right:auto;bottom:18%;font-size:11px}
+  .scroll-hint{left:6%;right:auto;bottom:5%;font-size:11px}
 }
 @media(prefers-reduced-motion:no-preference){
   .scroll-hint{transition:opacity .25s,visibility .25s}
@@ -249,23 +274,7 @@ thead{background:#236883;color:white}
 }
 
 @media(max-width:760px){
-  .cover .scroll-hint{
-    left:max(20px,5vw);
-    bottom:calc(5% + 66px);
-    flex-direction:row;
-    gap:4px;
-    min-height:44px;
-    padding:0 9px;
-    border-radius:24px;
-    background:#102c31b3;
-    font-size:11px;
-    letter-spacing:.08em;
-    --rebote:3px;
-  }
-  .cover .scroll-hint svg{width:18px;height:18px}
-}
-@media(max-width:760px) and (orientation:landscape){
-  .cover .scroll-hint{bottom:calc(7% + 66px)}
+  .cover .scroll-hint{display:none}
 }
 
 .paisaje{position:relative;isolation:isolate;overflow:hidden}
@@ -388,10 +397,29 @@ thead{background:#236883;color:white}
 .grupo small svg,#tarifas p svg{color:#176784}
 thead th svg{color:var(--gold)}
 @media(max-width:760px){
-  .grupo small{display:flex;margin:.45em 0 0;font-size:13px}
-  .grupo a{font-size:15px}
+  #tarifas{width:92%}
+  #tarifas table{box-shadow:0 2px 10px #583f3412}
+  #tarifas caption{padding:0 0 .65em;background:#fffcf6}
+  table{font-size:clamp(13px,3.7vw,16px)}
+  th,td{text-align:center;padding:.85em .25em}
+  th:first-child{width:34%;text-align:center}
+  thead th{vertical-align:middle;text-wrap:balance}
   :is(#tarifas,.ficha) thead svg{display:block;margin:0 auto .3em}
-  :is(#tarifas,.ficha) thead th{text-align:center;vertical-align:top}
+  :is(#tarifas,.ficha) td{font-size:clamp(15px,4.3vw,19px);white-space:nowrap;padding:.75em .2em}
+  td+td{border-left:1px solid #ead9bf}
+  #tarifas .grupo th{text-align:left}
+  .grupo a{
+    display:grid;
+    grid-template-columns:auto 1fr auto;
+    gap:6px 8px;
+    padding:13px 12px;
+    font-size:clamp(15px,4vw,18px);
+  }
+  #tarifas .grupo a > svg{margin:0}
+  .grupo a > span:first-of-type{display:contents}
+  .grupo small{grid-column:1/-1;grid-row:2;display:flex;margin:0;font-size:13px}
+  .ver-ficha{grid-column:3;grid-row:1;font-size:13px}
+  #tarifas .cta{display:block;text-align:center}
 }
 
 .subir{

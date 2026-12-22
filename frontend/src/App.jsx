@@ -13,7 +13,7 @@ const logo = <img width="118" src="/assets/logo.png" alt="Los Álamos del Huilo"
 
 function Enlaces({ internos = false }) {
   return rooms.map(([id, room]) => (
-    <a key={id} href={internos ? "#" + id : "/" + id + "/"}>
+    <a key={id} className={internos ? "cta" : undefined} href={internos ? "#" + id : "/" + id + "/"}>
       {room.nombre} {internos ? "↓" : "↗"}
     </a>
   ))
@@ -72,7 +72,8 @@ function Portada() {
       {rooms.map(([id, room]) => <a className={id} key={id} href={"#" + id}>
         <img src={'/assets/ver_' + id + '_inicio.png'} alt={'Ver ' + room.nombre} />
       </a>)}
-      <a className="contact" href="#contacto"><img src="/assets/contactanos_inicio.png" alt="Contáctanos" /></a>
+      <a className="networks" href="#redes"><img src="/assets/nuestras_redes_inicio.png" alt="Nuestras redes" /></a>
+      <a className="booking" href="#contacto"><img src="/assets/haz_tu_reserva_inicio.png" alt="Haz tu reserva" /></a>
     </nav>
     <span className="brand" aria-hidden="true" />
     <a className="scroll-hint" href="#historia" aria-label="Desliza hacia abajo para conocer nuestra historia">
@@ -89,8 +90,11 @@ function Inicio({ elegir }) {
       <details><summary>Leer nuestra historia</summary>{data.historia.map(text => <p key={text}>{text}</p>)}</details>
     </section>
     <div className="presentacion"><p>{data.presentacion}</p><a className="cta" href="#tarifas">Comparar tarifas ↓</a></div>
-    <section id="alojamientos" className="paisaje"><h2>tu descanso comienza aquí</h2>
-      <p>Conoce nuestras opciones de alojamiento</p><div onClick={deslizarLetrero}><Enlaces internos /></div>
+    <section id="alojamientos" className="paisaje">
+      <h2>tu descanso comienza aquí</h2>
+      <nav aria-label="Tipos de alojamiento" onClick={deslizarLetrero}>
+        <Enlaces internos />
+      </nav>
     </section>
     {rooms.map(([id, room], index) => <Alojamiento abrirPrimera={index === 0} elegir={elegir} key={id} id={id} room={room} />)}
     <Resumen />
@@ -101,7 +105,7 @@ function Contacto({ tipo, elegir }) {
   return <>
     <Neltume />
     <section id="contacto"><Reserva tipo={tipo} elegir={elegir} /></section>
-    <footer><h2>nuestras redes sociales</h2>
+    <footer id="redes"><h2>nuestras redes sociales</h2>
       <p>Síguenos para conocer nuestros alojamientos y descubrir panoramas en Neltume.</p>
       <Redes />
       <div className="contacto-directo">

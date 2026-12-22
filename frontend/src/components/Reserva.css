@@ -83,9 +83,9 @@
 .reserva button{cursor:pointer}
 .contador button{border:0;border-radius:2px;background:#f8f0e3;color:var(--red);font:24px Georgia,serif;width:40px;height:40px}
 .reserva button:disabled{opacity:.4;cursor:default}
-.enviar{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--red);color:white;font:19px Georgia,serif;padding:15px 6px;border:0;border-radius:3px}
+.enviar{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--red) url(/assets/boton_base.png) center/100% 100% no-repeat;color:white;font:19px Georgia,serif;padding:15px 6px;border:0;border-radius:3px}
 .enviar svg{color:var(--gold)}
-.enviar:enabled:hover,.contador button:enabled:hover{background:#873328;color:var(--gold)}
+.enviar:enabled:hover,.contador button:enabled:hover{background-color:#873328;color:var(--gold)}
 .campos p,.campos output.ancho{margin:-8px 0 0;text-align:center;color:#745848;font-size:15px}
 .campos output.ancho{color:#176784}
 .campos p[role=alert]{color:var(--red)}

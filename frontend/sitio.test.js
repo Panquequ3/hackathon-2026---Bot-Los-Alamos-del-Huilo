@@ -80,12 +80,13 @@ test('Fechas, capacidad y notas de reserva', () => {
   assert.throws(() => enlaceReserva({...datos, salida:'2099-01-30'}))
 })
 
-test('Los cuatro letreros apuntan a secciones de inicio y se conservan las páginas de detalle', () => {
+test('Los cinco letreros apuntan a secciones de inicio y se conservan las páginas de detalle', () => {
   const html = read('dist/index.html')
   const post = html.match(/<nav class="post"[^>]*>(.*?)<\/nav>/s)[1]
-  for (const id of ['cabanas', 'camping', 'hostal', 'contacto']) {
+  for (const id of ['cabanas', 'camping', 'hostal', 'contacto', 'redes']) {
     assert.ok(post.includes('href="#' + id + '"'))
-    if (id !== "contacto") assert.ok(existsSync("dist/" + id + "/index.html"))
+    assert.ok(html.includes('id="' + id + '"'))
+    if (id in data.alojamientos) assert.ok(existsSync("dist/" + id + "/index.html"))
   }
 })
 
